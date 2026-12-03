@@ -1,15 +1,82 @@
+import { useState } from 'react'
+
+import { api } from './api'
 import { Busy } from './components/Busy'
+import { Monitor } from './components/Monitor'
+import { Problem } from './components/Problem'
 import { Recordings } from './components/Recordings'
 import { Services } from './components/Services'
 import { Settings } from './components/Settings'
+import { Sidebar, type Page } from './components/Sidebar'
+import { useMonitor } from './lib/history'
+import { usePoll } from './lib/poll'
+
+const TITLES: Record<Page, string> = {
+  monitor: 'Monitor',
+  recordings: 'Doors and corners',
+  services: 'Services',
+  settings: 'Settings',
+}
 
 export function App() {
+  const [page, setPage] = useState<Page>('monitor')
+  // Here rather than in the pages, so the sidebar can say where to look and the last minute
+  // isn't lost on the way.
+  const monitor = useMonitor()
+  const recordings = usePoll(api.listRecordings)
+  const busy = usePoll(api.listBusy)
+  const settings = usePoll(api.listSettings)
+  const [failed, setFailed] = useState<string | null>(null)
+
+  const record = async (act: () => Promise<void>) => {
+    setFailed(null)
+    try {
+      await act()
+    } catch (e) {
+      setFailed(String(e))
+    }
+    await recordings.refresh()
+  }
+
+  const stuck = busy.value?.apps.find((a) => a.stuck)
+  const worse = settings.value?.find((s) => s.worse)
+
   return (
-    <main className="flex h-full flex-col gap-7 overflow-y-auto p-5">
-      <Recordings />
-      <Settings />
-      <Busy />
-      <Services />
-    </main>
+    <div className="flex h-full">
+      <Sidebar
+        page={page}
+        onPage={(next) => {
+          setFailed(null)
+          setPage(next)
+        }}
+        attention={{
+          monitor: stuck && `${stuck.title} may be stuck`,
+          settings: worse && `${worse.label} is at ${worse.current}, usually ${worse.normal}`,
+        }}
+        running={recordings.value?.running ?? null}
+        onLagging={() => {
+          setPage('recordings')
+          void record(api.laggingNow)
+        }}
+        onStop={() => void record(api.stopRecording)}
+      />
+      {/* A new one for each page, so it starts at the top. */}
+      <main key={page} className="min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 p-5">
+          <h1 className="text-xl font-medium">{TITLES[page]}</h1>
+          <Problem>{failed}</Problem>
+          {page === 'monitor' && (
+            <>
+              {stuck && <Busy poll={busy} />}
+              <Monitor poll={monitor} wifi={settings.value?.find((s) => s.key === 'wifi')} />
+              {!stuck && <Busy poll={busy} />}
+            </>
+          )}
+          {page === 'recordings' && <Recordings poll={recordings} run={record} />}
+          {page === 'services' && <Services />}
+          {page === 'settings' && <Settings poll={settings} />}
+        </div>
+      </main>
+    </div>
   )
 }

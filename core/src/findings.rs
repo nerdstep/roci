@@ -23,6 +23,7 @@ const SEARCH_SECONDS: usize = 6;
 const MOST: usize = 5;
 
 const CPU_FULL: f32 = 0.9;
+const GRAPHICS_FULL: f32 = 0.95;
 /// With less than this share of memory left, Windows has to make room all the time.
 const LITTLE_MEMORY: f32 = 0.08;
 const MANY_PAGE_READS: u32 = 200;
@@ -41,6 +42,7 @@ const VERY_WEAK_LINK: f32 = 0.02;
 pub enum Cause {
     NotResponding,
     CpuFull,
+    GraphicsFull,
     LowMemory,
     SlowDisk,
     Driver,
@@ -160,6 +162,29 @@ fn find(header: &Header, ticks: &[Tick], needed: usize) -> Vec<Finding> {
             title: "The CPU was full".into(),
             evidence: format!("It was over 90% for {} of {total} s.{most}", full.len()),
             next: match top {
+                Some((app, _)) => format!("Close {app}, or wait until it's done."),
+                None => "Close what you don't need.".into(),
+            },
+        });
+    }
+
+    if let Some(full) = when(&|t| t.gpu.is_some_and(|g| g >= GRAPHICS_FULL)) {
+        let top = top_app(&full, |a| a.gpu).filter(|(_, share)| *share >= 0.05);
+        let most = top.as_ref().map_or(String::new(), |(app, share)| {
+            format!(" {app} used the most: {:.0}%.", share * 100.0)
+        });
+        // A game uses all it can get, and is supposed to.
+        let in_front = |app: &str| full.iter().any(|t| t.front.as_deref() == Some(app));
+        let expected = top.as_ref().is_some_and(|(app, _)| in_front(app));
+        findings.push(Finding {
+            cause: Cause::GraphicsFull,
+            likely: !expected,
+            title: "The graphics card was full".into(),
+            evidence: format!("It was over 95% for {} of {total} s.{most}", full.len()),
+            next: match top {
+                Some((app, _)) if expected => {
+                    format!("If {app} isn't smooth, lower its graphics settings.")
+                }
                 Some((app, _)) => format!("Close {app}, or wait until it's done."),
                 None => "Close what you don't need.".into(),
             },
@@ -339,6 +364,14 @@ fn summary(header: &Header, ticks: &[Tick]) -> String {
     let most = ticks.iter().map(|t| t.cpu).fold(0.0, f32::max);
     let free = ticks.iter().map(|t| t.free_mb).min().unwrap_or(0);
     let disk = ticks.iter().map(|t| t.disk_ms).fold(0.0, f32::max);
+    let gpu: Vec<f32> = ticks.iter().filter_map(|t| t.gpu).collect();
+    let gpu = if gpu.is_empty() {
+        String::new()
+    } else {
+        let average = gpu.iter().sum::<f32>() / gpu.len() as f32;
+        let most = gpu.iter().copied().fold(0.0, f32::max);
+        format!(" Graphics card {:.0}%, {:.0}% at most.", average * 100.0, most * 100.0)
+    };
     let mouse = match mouse(ticks) {
         (fast, _) if fast < ENOUGH_FAST => "The mouse moved too little to judge.".into(),
         (fast, skipped) => {
@@ -346,7 +379,7 @@ fn summary(header: &Header, ticks: &[Tick]) -> String {
         }
     };
     format!(
-        "CPU {:.0}% on average, {:.0}% at most. {} of {} memory free. Slowest disk: {disk:.0} ms \
+        "CPU {:.0}% on average, {:.0}% at most.{gpu} {} of {} memory free. Slowest disk: {disk:.0} ms \
          at most. {mouse}",
         average * 100.0,
         most * 100.0,
@@ -367,7 +400,7 @@ mod tests {
     }
 
     fn app(title: &str, cores: f32, io_kb: u32) -> AppUse {
-        AppUse { title: title.into(), cores, io_kb }
+        AppUse { title: title.into(), cores, io_kb, gpu: 0.0 }
     }
 
     /// Some seconds of each, with a mark if it was lagging.
@@ -413,6 +446,17 @@ mod tests {
             found[0].evidence,
             "It was over 90% for 5 of 60 s. Compiler used the most: 14.0 of 16 cores."
         );
+    }
+
+    #[test]
+    fn a_full_graphics_card_is_expected_of_a_game() {
+        let apps = vec![AppUse { gpu: 0.9, ..app("Game", 1.0, 0) }];
+        let tick = Tick { gpu: Some(0.99), apps, ..fine() };
+        let found = lagged(tick.clone());
+        assert_eq!((found[0].cause, found[0].likely), (Cause::GraphicsFull, true));
+        assert_eq!(found[0].evidence, "It was over 95% for 5 of 60 s. Game used the most: 90%.");
+        let found = lagged(Tick { front: Some("Game".into()), ..tick });
+        assert_eq!((found[0].cause, found[0].likely), (Cause::GraphicsFull, false));
     }
 
     #[test]

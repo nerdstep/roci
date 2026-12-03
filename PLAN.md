@@ -30,7 +30,7 @@ A sixth need came from everyday work: coding agents start dev servers and tools,
 4. **Recording, on demand:** start it to troubleshoot, and stop it when you're done. Nothing is recorded otherwise.
 5. **"It's lagging now":** marks the moment in a recording, or starts a short one, then ranks likely causes.
 
-**Later:** a live monitor, a "what changed?" timeline, a button to stop a stuck app and the startup optimizer.
+**Later:** a "what changed?" timeline, a button to stop a stuck app and the startup optimizer.
 
 **Not planned:**
 
@@ -94,6 +94,19 @@ samplers ──> engine ──> files (recordings)
 - **The engine** owns the schedule, recordings and current state. It lives with the samplers and detectors in their own crate, `core/`, which doesn't depend on Tauri, so tests can drive it with a fake clock and made-up samples.
 - **Detectors** are functions from recent samples to findings, so each rule can be tested against recorded data.
 
+### The window
+
+A sidebar with four pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at.
+
+- **Monitor:** what the PC is doing now, with the last minute of it, and the top apps.
+- **Doors and corners:** recordings and their findings.
+- **Services:** dev servers and tools.
+- **Settings:** the ones the watchdog follows.
+
+The Monitor page measures once a second, only while the window is open, with the same code as a recording (`meter.rs`). Cyan is for measurements, so orange can keep meaning "press this". A gauge changes color when something is high or full, and says so in words.
+
+Temperatures, clock speeds and fans aren't shown. Reading the CPU's needs a driver with admin rights, and polling sensors can itself cause stutter.
+
 ### The settings watchdog
 
 It checks every 15 seconds, at a cost of about 0.03% of one core.
@@ -118,7 +131,7 @@ Being busy isn't a problem by itself: games, builds and video exports are suppos
 - **"Ignore" goes by program,** or by script for runtimes such as Node, so ignoring one script doesn't ignore them all.
 - **Time asleep** doesn't count.
 
-**Busy now** in the window lists everything that's been busy for a minute, including what the rule lets pass.
+A list on the Monitor page shows everything that's been busy for a minute, including what the rule lets pass.
 
 **Known limits:**
 
@@ -129,7 +142,7 @@ Being busy isn't a problem by itself: games, builds and video exports are suppos
 
 ### What a recording samples
 
-Everything is sampled once a second, apart from the Wi-Fi band (every 15 seconds). Measured with the window closed, recording costs about 0.14% of one core, 7 MB of memory and 1.3 MB of disk an hour.
+Everything is sampled once a second, apart from the Wi-Fi band (every 15 seconds). Measured with the window closed, recording costs about 0.7% of one core, 11 MB of memory and 2 MB of disk an hour. Most of the CPU time goes to the graphics card's counters.
 
 | What | Source |
 | --- | --- |
@@ -137,6 +150,7 @@ Everything is sampled once a second, apart from the Wi-Fi band (every 15 seconds
 | CPU and I/O of the busiest apps, and page reads | One `NtQuerySystemInformation` snapshot of all processes, without opening each one |
 | Free memory, and the biggest app when there's little left | `GlobalMemoryStatusEx`, and the same snapshot |
 | Time per read or write on the slowest disk | `IOCTL_DISK_PERFORMANCE`, which needs no admin rights |
+| Graphics card, in total and for the apps that use it most | The `GPU Engine` performance counters, the same as Task Manager |
 | Network traffic | `GetIfTable2`, real adapters only |
 | Fast mouse reports and skips | Raw Input, on its own high-priority thread |
 | The app in front, and whether it responds | `GetForegroundWindow`, `IsHungAppWindow` |
@@ -145,7 +159,7 @@ Everything is sampled once a second, apart from the Wi-Fi band (every 15 seconds
 
 Time asleep isn't counted, so it can't be mistaken for a freeze.
 
-**Not sampled yet:** the graphics card, and port counts per app. A port leak builds up over days, so it belongs with watching rather than in a recording.
+**Not sampled yet:** port counts per app. A port leak builds up over days, so it belongs with watching rather than in a recording.
 
 ### Detecting a choppy mouse
 
@@ -203,6 +217,7 @@ The rules are in `findings.rs`:
 | --- | --- |
 | App stopped responding | Windows says so about the window in front |
 | CPU full | 90% or more |
+| Graphics card full | 95% or more. Only possible when the app in front uses it most, as a game does |
 | Memory ran out | Under 8% free, and at least 200 page reads a second |
 | Slow disk | 40 ms or more per read or write |
 | Driver | 40% or more of one core spent on interrupts. Likely from 60% |
@@ -293,7 +308,7 @@ This is version 1.
 
 ### 3. Monitor and timeline
 
-- [ ] Compact live view: CPU, memory, disk, GPU and network, with the top app for each.
+- [x] Live view: CPU, memory, disk, graphics card and network, with the top apps.
 - [ ] Charts of a recording, with findings marked on them.
 - [ ] "What changed?": driver installs, Windows updates and app installs, read from Windows' own logs.
 - [ ] Compare two recordings, to see whether a fix helped.

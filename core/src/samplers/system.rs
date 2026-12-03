@@ -18,7 +18,9 @@ use windows_sys::{
             IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_ROW2, MIB_IF_TABLE2},
             Ndis::IfOperStatusUp,
         },
-        Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING},
+        Storage::FileSystem::{
+            CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDiskFreeSpaceExW, OPEN_EXISTING,
+        },
         System::{
             IO::DeviceIoControl,
             Ioctl::{DISK_PERFORMANCE, IOCTL_DISK_PERFORMANCE},
@@ -89,6 +91,26 @@ pub fn memory() -> Result<Memory> {
     Ok(Memory { total: status.ullTotalPhys, free: status.ullAvailPhys })
 }
 
+/// The drive Windows is on.
+#[derive(Debug, Clone)]
+pub struct Drive {
+    /// Such as `C:`.
+    pub name: String,
+    pub total: u64,
+    pub free: u64,
+}
+
+pub fn drive() -> Result<Drive> {
+    let name = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+    let path: Vec<u16> = format!("{name}\\").encode_utf16().chain([0]).collect();
+    let (mut total, mut free) = (0, 0);
+    // SAFETY: the path ends with a 0, and the out-pointers are valid or optional.
+    if unsafe { GetDiskFreeSpaceExW(path.as_ptr(), null_mut(), &mut total, &mut free) } == 0 {
+        bail!("reading the free space failed: {}", std::io::Error::last_os_error());
+    }
+    Ok(Drive { name, total, free })
+}
+
 /// A disk's counters so far.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DiskUse {
@@ -97,6 +119,9 @@ pub struct DiskUse {
     /// Time spent on them together, in 100 ns units.
     pub time: i64,
     pub bytes: i64,
+    /// Time with nothing to do, and when this was read, in 100 ns units.
+    pub idle: i64,
+    pub at: i64,
 }
 
 /// The PC's disks, kept open between samples.
@@ -157,6 +182,8 @@ impl Disk {
             operations: now.ReadCount.wrapping_add(now.WriteCount),
             time: now.ReadTime + now.WriteTime,
             bytes: now.BytesRead + now.BytesWritten,
+            idle: now.IdleTime,
+            at: now.QueryTime,
         })
     }
 }
@@ -204,6 +231,8 @@ mod tests {
         assert!(cores.iter().all(|c| c.idle <= c.kernel && c.user > 0));
         let memory = memory().unwrap();
         assert!(memory.free > 0 && memory.free < memory.total);
+        let drive = drive().unwrap();
+        assert!(drive.free < drive.total);
         assert!(awake_ms() > 0);
         network().unwrap();
     }

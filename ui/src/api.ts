@@ -89,7 +89,40 @@ export interface Recordings {
   recordings: Recording[]
 }
 
+/** What the PC is doing. Amounts are per second, and shares go from 0 to 1. */
+export interface Monitor {
+  cpu: number
+  busiest_core: number
+  /** The share of its time that one core spent on drivers' interrupts. */
+  interrupts: number
+  gpu: { load: number; memory_used: number; memory_total: number } | null
+  memory_used: number
+  memory_total: number
+  /** The share of the time that the busiest disk had something to do. */
+  disk: number
+  /** How long a read or write took on average. */
+  disk_ms: number
+  disk_kb: number
+  /** The drive Windows is on. */
+  drive: { name: string; used: number; total: number } | null
+  received_kb: number
+  sent_kb: number
+  /** The top ones by each column, in no order. */
+  apps: MonitorApp[]
+}
+
+export interface MonitorApp {
+  key: string
+  title: string
+  /** The share of all cores. */
+  cpu: number
+  gpu: number
+  memory: number
+  io_kb: number
+}
+
 export const api = {
+  readMonitor: () => invoke<Monitor>('read_monitor'),
   listRecordings: () => invoke<Recordings>('list_recordings'),
   startRecording: (minutes: number) => invoke<void>('start_recording', { minutes }),
   stopRecording: () => invoke<void>('stop_recording'),

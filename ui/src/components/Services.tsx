@@ -41,7 +41,6 @@ export function Services() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-medium">Services</h2>
       <Problem>{failed ?? error}</Problem>
       {services?.length === 0 && (
         <Empty>
@@ -74,9 +73,9 @@ function Group({
   if (services.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm text-muted-foreground">
+      <h2 className="text-sm text-muted-foreground">
         {title} ({services.length})
-      </h3>
+      </h2>
       <ul className="divide-y rounded-xl border bg-card">
         {services.map((s) => (
           <Row key={s.id} service={s} now={now} onStop={onStop} />

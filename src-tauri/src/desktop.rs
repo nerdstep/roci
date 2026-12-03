@@ -31,8 +31,8 @@ pub fn show_main(app: &AppHandle) {
     std::thread::spawn(move || {
         let window = WebviewWindowBuilder::new(&app, MAIN_WINDOW, WebviewUrl::default())
             .title("ROCI")
-            .inner_size(760.0, 560.0)
-            .min_inner_size(480.0, 320.0)
+            .inner_size(1040.0, 860.0)
+            .min_inner_size(720.0, 480.0)
             .build();
         if let Err(e) = window {
             eprintln!("opening the window failed: {e}");

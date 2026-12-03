@@ -18,6 +18,19 @@ export function shortPath(path: string): string {
   return parts.length > 2 ? `…\\${parts.slice(-2).join('\\')}` : path
 }
 
+/** A share from 0 to 1, such as `42%`. */
+export const formatPercent = (share: number): string => `${Math.round(share * 100)}%`
+
+/** An amount of memory or storage, such as `14.6 GB`. */
+export const formatBytes = (bytes: number): string => `${(bytes / 1024 ** 3).toFixed(1)} GB`
+
+/** An amount per second, such as `640 KB/s` or `1.5 MB/s`. */
+export function formatRate(kb: number): string {
+  if (kb < 1000) return `${Math.round(kb)} KB/s`
+  const mb = kb / 1024
+  return mb < 1000 ? `${mb.toFixed(1)} MB/s` : `${(mb / 1024).toFixed(1)} GB/s`
+}
+
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** A time within a recording, such as `1:05` or `1:02:05`. */

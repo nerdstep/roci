@@ -2,6 +2,7 @@
 
 pub mod attention;
 pub mod display;
+pub mod gpu;
 pub mod mouse;
 pub mod ports;
 pub mod processes;

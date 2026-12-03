@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 
 const REFRESH_MS = 3000
 
+export type Poll<T> = ReturnType<typeof usePoll<T>>
+
 /**
  * Keeps a reading up to date while the window is open and not hidden. `read` has to stay
  * the same function between renders.
  */
-export function usePoll<T>(read: () => Promise<T>) {
+export function usePoll<T>(read: () => Promise<T>, everyMs = REFRESH_MS) {
   const [value, setValue] = useState<T | null>(null)
   /** When it was read (ms). */
   const [at, setAt] = useState(0)
@@ -29,9 +31,9 @@ export function usePoll<T>(read: () => Promise<T>) {
     void refresh()
     const timer = setInterval(() => {
       if (!document.hidden) void refresh()
-    }, REFRESH_MS)
+    }, everyMs)
     return () => clearInterval(timer)
-  }, [refresh])
+  }, [refresh, everyMs])
 
   return { value, at, error, refresh }
 }

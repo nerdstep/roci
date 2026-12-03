@@ -7,7 +7,8 @@
 /* Dark mode follows the system setting. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
-/* shadcn tokens, with ROCI's palette. `success` and `warning` are ours. */
+/* shadcn tokens, with ROCI's palette. `success`, `warning` and `data` are ours. `data` is for
+   measurements, so `primary` can keep meaning "press this". */
 :root {
   color-scheme: light dark;
   --radius: 0.75rem;
@@ -32,6 +33,7 @@
   --ring: #b04a12;
   --success: #1f9d6b;
   --warning: #b7791f;
+  --data: #1b7fa8;
   --scrollbar-thumb: #c5c9d8;
   --scrollbar-thumb-hover: #a6abc2;
 }
@@ -58,12 +60,16 @@
     --ring: #f0833f;
     --success: #4fd6a0;
     --warning: #ffb86b;
+    --data: #7cdcf7;
     --scrollbar-thumb: #2e3354;
     --scrollbar-thumb-hover: #454c7a;
   }
 }
 
 @theme inline {
+  /* Room for names next to the sidebar's icons. */
+  --breakpoint-wide: 56rem;
+
   --font-sans: "DM Sans Variable", system-ui, sans-serif;
   --font-heading: "Oxanium Variable", var(--font-sans);
   --font-mono: ui-monospace, "Cascadia Mono", Menlo, monospace;
@@ -88,6 +94,7 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-data: var(--data);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);

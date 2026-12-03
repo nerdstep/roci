@@ -1,5 +1,6 @@
 mod busy;
 mod desktop;
+mod monitor;
 mod recordings;
 mod services;
 mod store;
@@ -9,8 +10,9 @@ use std::{fs, path::PathBuf, time::Duration};
 
 use busy::BusyApps;
 use desktop::MINIMIZED_ARG;
+use monitor::Monitor;
 use recordings::Recordings;
-use tauri::{Manager, RunEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_window_state::StateFlags;
 use watchdog::Watch;
@@ -42,6 +44,7 @@ pub fn run() {
             busy::list_busy,
             busy::ignore_app,
             busy::stop_ignoring_app,
+            monitor::read_monitor,
             recordings::list_recordings,
             recordings::start_recording,
             recordings::stop_recording,
@@ -61,6 +64,7 @@ pub fn run() {
             app.manage(Watch::new(&folder));
             app.manage(BusyApps::new(&folder));
             app.manage(Recordings::new(&folder)?);
+            app.manage(Monitor::default());
             desktop::setup_tray(app.handle())?;
             let handle = app.handle().clone();
             std::thread::Builder::new().name("watching".into()).spawn(move || {
@@ -78,11 +82,17 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while starting ROCI")
-        .run(|_app, event| {
+        .run(|app, event| {
             // Closing the window destroys it, which frees WebView2's memory. The app stays
             // in the tray. Quitting from there comes with an exit code.
-            if let RunEvent::ExitRequested { code: None, api, .. } = event {
-                api.prevent_exit();
+            match event {
+                RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+                RunEvent::WindowEvent { event: WindowEvent::Destroyed, .. } => {
+                    // On its own thread, in case a reading is still going on.
+                    let app = app.clone();
+                    std::thread::spawn(move || app.state::<Monitor>().stop());
+                }
+                _ => {}
             }
         });
 }

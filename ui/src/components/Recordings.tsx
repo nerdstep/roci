@@ -4,7 +4,7 @@ import { api, type Recording, type Recordings as List, type Zone } from '@/api'
 import { Problem } from '@/components/Problem'
 import { Button } from '@/components/ui/button'
 import { formatTime } from '@/lib/format'
-import { usePoll } from '@/lib/poll'
+import type { Poll } from '@/lib/poll'
 
 const LIMITS = [
   { minutes: 10, label: '10 minutes' },
@@ -13,24 +13,17 @@ const LIMITS = [
 ]
 
 /** "Doors and corners": recording the PC while it's slow, and the likely reasons why. */
-export function Recordings() {
-  const { value: list, error, refresh } = usePoll(api.listRecordings)
-  const [failed, setFailed] = useState<string | null>(null)
-
-  const run = async (act: () => Promise<void>) => {
-    setFailed(null)
-    try {
-      await act()
-    } catch (e) {
-      setFailed(String(e))
-    }
-    await refresh()
-  }
-
+export function Recordings({
+  poll,
+  run,
+}: {
+  poll: Poll<List>
+  run: (act: () => Promise<void>) => Promise<void>
+}) {
+  const { value: list, error } = poll
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-medium">Doors and corners</h2>
-      <Problem>{failed ?? error}</Problem>
+      <Problem>{error}</Problem>
       {list && <Controls running={list.running} run={run} />}
       {list?.recordings.map((r) => (
         <Result
@@ -56,9 +49,6 @@ function Controls({
     <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm">
       <p className="text-muted-foreground">{status(running)}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button disabled={running?.looking} onClick={() => void run(api.laggingNow)}>
-          It’s lagging now
-        </Button>
         {running ? (
           <Button variant="outline" onClick={() => void run(api.stopRecording)}>
             Stop recording
@@ -116,7 +106,7 @@ function Result({
   return (
     <article className="rounded-xl border bg-card text-sm">
       <header className="flex min-h-12 items-center gap-4 px-4 py-2">
-        <h3 className="min-w-0 flex-1 truncate font-medium">{started}</h3>
+        <h2 className="min-w-0 flex-1 truncate font-medium">{started}</h2>
         <span className="text-muted-foreground tabular-nums">{formatTime(r.ms)}</span>
         {!running && (
           <Button

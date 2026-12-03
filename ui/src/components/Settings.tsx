@@ -1,13 +1,13 @@
 import { useState } from 'react'
 
-import { api } from '@/api'
+import { api, type Setting } from '@/api'
 import { Problem } from '@/components/Problem'
 import { Button } from '@/components/ui/button'
-import { usePoll } from '@/lib/poll'
+import type { Poll } from '@/lib/poll'
 
 /** The settings the watchdog follows, each next to its normal value. */
-export function Settings() {
-  const { value: settings, error, refresh } = usePoll(api.listSettings)
+export function Settings({ poll }: { poll: Poll<Setting[]> }) {
+  const { value: settings, error, refresh } = poll
   const [failed, setFailed] = useState<string | null>(null)
 
   const accept = async (key: string) => {
@@ -22,7 +22,9 @@ export function Settings() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-medium">Settings</h2>
+      <p className="text-sm text-muted-foreground">
+        ROCI tells you when one of these gets worse than usual.
+      </p>
       <Problem>{failed ?? error}</Problem>
       {settings?.length === 0 && (
         <p className="text-sm text-muted-foreground">No display or Wi-Fi to watch right now.</p>

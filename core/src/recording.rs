@@ -36,6 +36,9 @@ pub struct Tick {
     pub disk_kb: u32,
     pub received_kb: u32,
     pub sent_kb: u32,
+    /// How busy the graphics card was, from 0 to 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gpu: Option<f32>,
     /// Mouse reports that came while it moved fast, and how many of them were followed by a
     /// skip.
     pub fast: u32,
@@ -58,13 +61,16 @@ pub struct Tick {
     pub worse: Vec<Worse>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AppUse {
     pub title: String,
     /// Cores' worth of CPU time.
     pub cores: f32,
     /// What it read and wrote, from disk or elsewhere.
     pub io_kb: u32,
+    /// Its share of the graphics card.
+    pub gpu: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -164,7 +170,7 @@ mod tests {
         let tick = Tick {
             ms: 1000,
             cpu: 0.5,
-            apps: vec![AppUse { title: "App".into(), cores: 1.0, io_kb: 2 }],
+            apps: vec![AppUse { title: "App".into(), cores: 1.0, io_kb: 2, gpu: 0.5 }],
             worse: vec![Worse {
                 label: "M1".into(),
                 current: Value::RefreshRate(60),

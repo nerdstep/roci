@@ -9,7 +9,9 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use roci_core::{
-    busy, findings, process,
+    busy, findings,
+    meter::Meter,
+    process,
     recorder::{self, Command, Recorder},
     recording::{self, Writer},
     samplers::{
@@ -28,6 +30,7 @@ probe wifi                              the Wi-Fi band and signal
 probe displays                          resolution and refresh rate
 probe ports                             the processes using the most ports
 probe busy [seconds]                    the processes using the most CPU
+probe now [seconds]                     what the PC is doing, and how long it takes to see
 probe record <seconds> <recording.jsonl> what makes the PC slow: pretends it's lagging
 probe findings <recording.jsonl>        the same, from a recording
 probe services                          dev servers and tools that are running
@@ -54,6 +57,8 @@ fn main() -> Result<()> {
         ["ports"] => show_ports(),
         ["busy"] => show_busy(5),
         ["busy", seconds] => show_busy(number(seconds)?),
+        ["now"] => show_now(3),
+        ["now", seconds] => show_now(number(seconds)?),
         ["record", seconds, file] => record(number(seconds)?, file),
         ["findings", file] => show_findings(file),
         ["services"] => show_services(),
@@ -167,6 +172,31 @@ fn show_busy(seconds: u64) -> Result<()> {
     let front = running.iter().find(|s| Some(s.id.pid) == now.front);
     let front = front.map_or("nothing", |s| &s.name);
     println!("In front: {front}. Last input {} s ago.", now.idle_ms / 1000);
+    Ok(())
+}
+
+fn show_now(seconds: u64) -> Result<()> {
+    let mut meter = Meter::start()?;
+    for _ in 0..seconds {
+        std::thread::sleep(Duration::from_secs(1));
+        let start = Instant::now();
+        let now = meter.read()?;
+        let read = start.elapsed();
+        now.processes.iter().for_each(|p| drop(meter.app(&p.sample)));
+        println!(
+            "{:?}, {:?} to name the apps\n  {:?} {:?} {:?}\n  network {} KB/s in, {} KB/s out",
+            read,
+            start.elapsed() - read,
+            now.cpu,
+            now.memory,
+            now.disk,
+            now.received_kb,
+            now.sent_kb,
+        );
+        if let Some(gpu) = now.gpu {
+            println!("  gpu {:.3}, {} of {}", gpu.load, gpu.memory_used, gpu.memory_total);
+        }
+    }
     Ok(())
 }
 
