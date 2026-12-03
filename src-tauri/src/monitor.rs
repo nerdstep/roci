@@ -35,7 +35,7 @@ pub struct MonitorInfo {
     cpu: f32,
     busiest_core: f32,
     interrupts: f32,
-    gpu: Option<f32>,
+    gpu: Option<GpuInfo>,
     memory_used: u64,
     memory_total: u64,
     disk: f32,
@@ -48,6 +48,14 @@ pub struct MonitorInfo {
     other_network_kb: u32,
     /// The top ones by each column, in no order.
     apps: Vec<AppInfo>,
+}
+
+#[derive(Serialize)]
+struct GpuInfo {
+    load: f32,
+    /// Its own memory.
+    memory_used: u64,
+    memory_total: u64,
 }
 
 /// The drive Windows is on.
@@ -96,7 +104,11 @@ impl Monitor {
             cpu: now.cpu.load,
             busiest_core: now.cpu.busiest_core,
             interrupts: now.cpu.interrupts,
-            gpu: now.gpu.as_ref().map(|g| g.load),
+            gpu: now.gpu.as_ref().map(|g| GpuInfo {
+                load: g.load,
+                memory_used: g.memory_used,
+                memory_total: g.memory_total,
+            }),
             memory_used: now.memory.total - now.memory.free,
             memory_total: now.memory.total,
             disk: now.disk.active,

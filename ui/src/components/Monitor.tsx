@@ -56,20 +56,27 @@ function Meters({
         <Sparkline label="CPU" values={history.map((h) => h.cpu)} most={1} format={formatPercent} />
       </Card>
       <Card title="GPU" wide>
-        {gpu === null ? (
-          <p className="text-sm text-muted-foreground">Windows doesn’t say how busy it is.</p>
-        ) : (
+        {gpu ? (
           <>
-            <Centered>
-              <Gauge label="GPU" share={gpu} limits={GPU} caption="Load" />
-            </Centered>
+            <div className="flex items-center gap-5">
+              <Gauge label="GPU" share={gpu.load} limits={GPU} caption="Load" />
+              <div className="min-w-0 flex-1">
+                <Bar
+                  label="Memory"
+                  share={gpu.memory_total ? gpu.memory_used / gpu.memory_total : 0}
+                  value={`${formatBytes(gpu.memory_used)} of ${formatBytes(gpu.memory_total)}`}
+                />
+              </div>
+            </div>
             <Sparkline
               label="GPU"
-              values={history.map((h) => h.gpu ?? 0)}
+              values={history.map((h) => h.gpu?.load ?? 0)}
               most={1}
               format={formatPercent}
             />
           </>
+        ) : (
+          <p className="text-sm text-muted-foreground">Windows doesn’t say how busy it is.</p>
         )}
       </Card>
 
