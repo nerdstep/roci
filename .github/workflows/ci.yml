@@ -1,9 +1,9 @@
 name: CI
 
+# Only when started by hand, while the repo is private and its minutes are limited. Once
+# it's public, run on pushes to main and on pull requests.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 # A newer push to the same branch or PR replaces a run still in progress.
 concurrency:

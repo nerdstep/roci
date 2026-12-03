@@ -216,7 +216,7 @@ A console program, `probe`, that prints live readings. No UI and no database.
 - [x] Tray icon and start at login.
 - [x] Services screen, with a stop button that asks first.
 - [ ] Servers compiled to their own program.
-- [ ] CI passing.
+- [x] CI passing. It only runs when started by hand until the repo is public, so run the checks in `README.md` before pushing.
 
 **Done when** it has been used for a week of normal development and lists everything it should.
 
@@ -263,4 +263,5 @@ This comes last because it's the only part that changes system settings. Startup
 - **The repo starts private and is meant to go public.** Write docs and commits for strangers from the start. Recordings from real PCs stay out of the repo, and test data is made up or scrubbed.
 - **Recording is on demand.** It's for troubleshooting, so it's never on by default.
 - **Nothing is closed automatically,** in any version. Version 1 only notifies about stuck apps, and stops services when asked.
+- **CI is manual while the repo is private,** to save Actions minutes. Turn it on for pushes and pull requests when it goes public.
 - **Still open: the license.** Choose one before the repo goes public.
