@@ -1,0 +1,7 @@
+/target/
+node_modules/
+dist/
+
+# Recordings from real PCs never go in the repo.
+/recordings/
+*.local.md

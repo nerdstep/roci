@@ -1,0 +1,191 @@
+//! Prints live readings, to try out the samplers and detectors before there's an app.
+
+use std::{
+    collections::HashMap,
+    fs::File,
+    io::{BufRead, BufReader, BufWriter, Write},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+use anyhow::{Context, Result, bail};
+use roci_core::{
+    process,
+    samplers::{
+        mouse, ports,
+        processes::{self, Id},
+        wifi,
+    },
+    services,
+    skips::Skips,
+};
+
+const USAGE: &str = "\
+probe mouse [seconds] [recording.csv]   how often mouse reports go missing
+probe replay <recording.csv>            the same, from a recording
+probe wifi                              the Wi-Fi band and signal
+probe ports                             the processes using the most ports
+probe services                          dev servers and tools that are running
+probe stop <process id> [--yes]         stops one of those, and what it started";
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match args[..] {
+        ["mouse"] => watch_mouse(15, None),
+        ["mouse", seconds] => watch_mouse(number(seconds)?, None),
+        ["mouse", seconds, recording] => watch_mouse(number(seconds)?, Some(recording)),
+        ["replay", recording] => replay(recording),
+        ["wifi"] => {
+            println!("{:?}", wifi::sample()?);
+            Ok(())
+        }
+        ["ports"] => show_ports(),
+        ["services"] => show_services(),
+        ["stop", pid] => stop(number(pid)?, false),
+        ["stop", pid, "--yes"] => stop(number(pid)?, true),
+        _ => bail!("{USAGE}"),
+    }
+}
+
+fn number<T: std::str::FromStr>(text: &str) -> Result<T> {
+    text.parse().ok().with_context(|| format!("{text} isn't a number"))
+}
+
+fn show_skips(skips: &Skips) {
+    let overall = 100.0 * skips.skipped as f64 / skips.fast.max(1) as f64;
+    println!("{} skips after {} fast reports ({overall:.2}%).", skips.skipped, skips.fast);
+    match skips.rate() {
+        Some(rate) if skips.weak() => println!("Lately {:.2}%: a weak link.", rate * 100.0),
+        Some(rate) => println!("Lately {:.2}%: fine.", rate * 100.0),
+        None => println!("Too little fast movement to judge."),
+    }
+}
+
+fn watch_mouse(seconds: u64, recording: Option<&str>) -> Result<()> {
+    let motions = mouse::watch()?;
+    let mut file = recording.map(File::create_new).transpose()?.map(BufWriter::new);
+    if let Some(file) = &mut file {
+        writeln!(file, "us,mouse,dx,dy")?;
+    }
+    let mut mice: Vec<(usize, Skips)> = Vec::new();
+    let start = Instant::now();
+    for second in 0..seconds {
+        let (mut reports, mut skipped) = (0, 0);
+        let end = start + Duration::from_secs(second + 1);
+        while let Some(left) = end.checked_duration_since(Instant::now()) {
+            let Ok(motion) = motions.recv_timeout(left) else { break };
+            let index = mice.iter().position(|(device, _)| *device == motion.device);
+            let index = index.unwrap_or_else(|| {
+                mice.push((motion.device, Skips::default()));
+                mice.len() - 1
+            });
+            let us = motion.at.saturating_duration_since(start).as_micros() as u64;
+            if let Some(file) = &mut file {
+                writeln!(file, "{us},{index},{},{}", motion.dx, motion.dy)?;
+            }
+            reports += 1;
+            skipped += u32::from(mice[index].1.push(us, motion.dx, motion.dy));
+        }
+        if reports > 0 {
+            println!("{second:>4} s  {reports:>4} reports  {skipped:>2} skips");
+        }
+    }
+    if let Some(mut file) = file {
+        file.flush()?;
+    }
+    for (device, skips) in &mice {
+        println!("Mouse {}:", mouse::model(*device).as_deref().unwrap_or("unknown"));
+        show_skips(skips);
+    }
+    if mice.is_empty() {
+        println!("The mouse didn't move.");
+    }
+    Ok(())
+}
+
+fn replay(recording: &str) -> Result<()> {
+    let mut mice: HashMap<u64, Skips> = HashMap::new();
+    for line in BufReader::new(File::open(recording)?).lines().skip(1) {
+        let line = line?;
+        let fields: Vec<&str> = line.split(',').collect();
+        let [us, mouse, dx, dy] = fields[..] else { bail!("not a recording: {line}") };
+        mice.entry(number(mouse)?).or_default().push(number(us)?, number(dx)?, number(dy)?);
+    }
+    mice.values().for_each(show_skips);
+    Ok(())
+}
+
+fn show_ports() -> Result<()> {
+    let names: HashMap<u32, String> =
+        processes::sample()?.into_iter().map(|s| (s.id.pid, s.name)).collect();
+    let mut ports: Vec<_> = ports::sample()?.into_iter().collect();
+    let (tcp, udp) = ports.iter().fold((0, 0), |(t, u), (_, p)| (t + p.tcp, u + p.udp));
+    println!("{tcp} TCP and {udp} UDP sockets");
+    ports.sort_by_key(|(_, p)| std::cmp::Reverse(p.tcp + p.udp));
+    for (pid, p) in ports.iter().take(12) {
+        let name = if *pid == 0 { "(closing)" } else { names.get(pid).map_or("?", |n| n) };
+        println!("{pid:>6}  {name:<24}  tcp {:>4}  udp {:>4}", p.tcp, p.udp);
+    }
+    Ok(())
+}
+
+/// How long ago a process started, such as `3h 12m`.
+fn age(id: Id) -> String {
+    // From 1601, where Windows file times start, to 1970.
+    const TO_UNIX_SECONDS: i64 = 11_644_473_600;
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    let minutes = (now - (id.created / 10_000_000 - TO_UNIX_SECONDS)).max(0) / 60;
+    match (minutes / 1440, minutes / 60 % 24, minutes % 60) {
+        (0, 0, m) => format!("{m}m"),
+        (0, h, m) => format!("{h}h {m}m"),
+        (d, h, _) => format!("{d}d {h}h"),
+    }
+}
+
+fn describe(service: &services::Service) -> String {
+    let what = process::command_line(service.id).and_then(|c| services::label(&c));
+    let folder = process::working_folder(service.id);
+    let folder = folder.map_or_else(|| "?".into(), |f| f.display().to_string());
+    let ports: Vec<String> = service.listening.iter().map(|p| format!(":{p}")).collect();
+    format!(
+        "{:>6}  {:<12}  {:<22}  {:<12}  {:>7}  {:>5} MB  {:>2} more  {folder}",
+        service.id.pid,
+        service.name,
+        what.unwrap_or_default(),
+        ports.join(" "),
+        age(service.id),
+        service.private_bytes / 1_048_576,
+        service.descendants.len(),
+    )
+}
+
+fn show_services() -> Result<()> {
+    let found = services::find(&processes::sample()?, &ports::sample()?);
+    for service in &found {
+        println!("{}", describe(service));
+    }
+    println!("{} services", found.len());
+    Ok(())
+}
+
+fn stop(pid: u32, confirmed: bool) -> Result<()> {
+    // Only what the list shows can be stopped.
+    let found = services::find(&processes::sample()?, &ports::sample()?);
+    let service = found.iter().find(|s| s.id.pid == pid);
+    let service = service.with_context(|| format!("{pid} isn't a dev service"))?;
+    println!("{}", describe(service));
+    if !confirmed {
+        println!("Add --yes to stop it and the {} it started.", service.descendants.len());
+        return Ok(());
+    }
+    // The service first, so it can't restart the others.
+    let mut stopped = 0;
+    for &id in std::iter::once(&service.id).chain(&service.descendants) {
+        match process::stop(id) {
+            Ok(was_running) => stopped += u32::from(was_running),
+            Err(e) => eprintln!("{e:#}"),
+        }
+    }
+    println!("Stopped {stopped}.");
+    Ok(())
+}
