@@ -107,7 +107,7 @@ The Monitor page measures once a second, only while the window is open, with the
 
 **Network use per app** comes from the byte counts that Windows keeps to estimate energy use (`NtQueryInformationProcess`, class 76). They aren't documented, don't include traffic within the PC, and can only be read for programs running as the same user. When at least a fifth of the traffic is from programs that can't be read, such as backup services, the table shows it as "System programs" while sorted by network. Reading those too would take admin rights.
 
-Temperatures, clock speeds and fans aren't shown. Reading the CPU's needs a driver with admin rights, and polling sensors can itself cause stutter.
+Temperatures and fans aren't shown. The CPU's temperature and the case fans take a driver with admin rights, and polling those sensors can itself cause stutter. The GPU's temperature and fan are easy to read (`D3DKMTQueryAdapterInfo`), if they're wanted later.
 
 ### The settings watchdog
 

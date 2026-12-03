@@ -21,6 +21,10 @@ export function shortPath(path: string): string {
 /** A share from 0 to 1, such as `42%`. */
 export const formatPercent = (share: number): string => `${Math.round(share * 100)}%`
 
+/** A clock speed, such as `4.42 GHz` or `285 MHz`. */
+export const formatClock = (mhz: number): string =>
+  mhz < 1000 ? `${mhz} MHz` : `${(mhz / 1000).toFixed(2)} GHz`
+
 /** An amount of memory or storage, such as `14.6 GB`. */
 export const formatBytes = (bytes: number): string => `${(bytes / 1024 ** 3).toFixed(1)} GB`
 

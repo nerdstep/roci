@@ -6,7 +6,7 @@ use anyhow::Result;
 use roci_core::{
     meter::{Meter, Reading},
     process,
-    samplers::{processes::Id, system},
+    samplers::{clock::Clock, processes::Id, system},
 };
 use serde::Serialize;
 use tauri::State;
@@ -24,6 +24,8 @@ pub struct Monitor(Mutex<Option<Going>>);
 
 struct Going {
     meter: Meter,
+    /// `None` if Windows wouldn't say.
+    clock: Option<Clock>,
     /// What each process had sent and received at `network_at`, where Windows says.
     network: HashMap<Id, u64>,
     network_at: u64,
@@ -35,6 +37,7 @@ pub struct MonitorInfo {
     cpu: f32,
     busiest_core: f32,
     interrupts: f32,
+    cpu_mhz: Option<u32>,
     gpu: Option<GpuInfo>,
     memory_used: u64,
     memory_total: u64,
@@ -56,6 +59,7 @@ struct GpuInfo {
     /// Its own memory.
     memory_used: u64,
     memory_total: u64,
+    mhz: Option<u32>,
 }
 
 /// The drive Windows is on.
@@ -104,10 +108,12 @@ impl Monitor {
             cpu: now.cpu.load,
             busiest_core: now.cpu.busiest_core,
             interrupts: now.cpu.interrupts,
+            cpu_mhz: going.clock.as_mut().and_then(|c| c.sample().ok()),
             gpu: now.gpu.as_ref().map(|g| GpuInfo {
                 load: g.load,
                 memory_used: g.memory_used,
                 memory_total: g.memory_total,
+                mhz: g.mhz,
             }),
             memory_used: now.memory.total - now.memory.free,
             memory_total: now.memory.total,
@@ -131,6 +137,7 @@ impl Going {
     fn start() -> Result<Self> {
         let mut going = Self {
             meter: Meter::start()?,
+            clock: Clock::open().inspect_err(|e| eprintln!("no clock speed: {e:#}")).ok(),
             network: HashMap::new(),
             network_at: system::awake_ms(),
         };

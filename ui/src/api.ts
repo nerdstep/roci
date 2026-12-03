@@ -95,8 +95,9 @@ export interface Monitor {
   busiest_core: number
   /** The share of its time that one core spent on drivers' interrupts. */
   interrupts: number
+  cpu_mhz: number | null
   /** With its own memory. */
-  gpu: { load: number; memory_used: number; memory_total: number } | null
+  gpu: { load: number; memory_used: number; memory_total: number; mhz: number | null } | null
   memory_used: number
   memory_total: number
   /** The share of the time that the busiest disk had something to do. */

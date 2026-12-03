@@ -1,6 +1,8 @@
 //! Each sampler reads one thing from Windows.
 
 pub mod attention;
+pub mod clock;
+mod counters;
 pub mod display;
 pub mod gpu;
 pub mod mouse;

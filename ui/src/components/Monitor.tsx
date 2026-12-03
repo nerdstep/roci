@@ -5,7 +5,7 @@ import type { Monitor as Reading, Setting } from '@/api'
 import { Bar, Gauge, type Limits } from '@/components/Gauge'
 import { Problem } from '@/components/Problem'
 import { Sparkline } from '@/components/Sparkline'
-import { formatBytes, formatMemory, formatPercent, formatRate } from '@/lib/format'
+import { formatBytes, formatClock, formatMemory, formatPercent, formatRate } from '@/lib/format'
 import type { Live } from '@/lib/history'
 import type { Poll } from '@/lib/poll'
 
@@ -46,11 +46,12 @@ function Meters({
   return (
     <div className="grid grid-cols-6 gap-4">
       <Card title="CPU" wide>
-        <div className="flex items-center gap-5">
+        <div className="flex min-h-26 items-center gap-5">
           <Gauge label="CPU" share={now.cpu} limits={CPU} caption="Load" />
-          <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
             <Bar label="Busiest core" share={now.busiest_core} />
             <Bar label="Driver interrupts" share={now.interrupts} />
+            <Clock mhz={now.cpu_mhz} />
           </div>
         </div>
         <Sparkline label="CPU" values={history.map((h) => h.cpu)} most={1} format={formatPercent} />
@@ -58,14 +59,15 @@ function Meters({
       <Card title="GPU" wide>
         {gpu ? (
           <>
-            <div className="flex items-center gap-5">
+            <div className="flex min-h-26 items-center gap-5">
               <Gauge label="GPU" share={gpu.load} limits={GPU} caption="Load" />
-              <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                 <Bar
                   label="Memory"
                   share={gpu.memory_total ? gpu.memory_used / gpu.memory_total : 0}
                   value={`${formatBytes(gpu.memory_used)} of ${formatBytes(gpu.memory_total)}`}
                 />
+                <Clock mhz={gpu.mhz} />
               </div>
             </div>
             <Sparkline
@@ -153,9 +155,12 @@ const Centered = ({ children }: { children: ReactNode }) => (
   <div className="flex justify-center">{children}</div>
 )
 
+const Clock = ({ mhz }: { mhz: number | null }) =>
+  mhz !== null && <Facts facts={[['Clock', formatClock(mhz)]]} />
+
 function Facts({ facts }: { facts: (readonly [string, string])[] }) {
   return (
-    <dl className="mt-auto flex flex-col gap-1 text-sm">
+    <dl className="flex flex-col gap-1 text-sm">
       {facts.map(([name, value]) => (
         <div key={name} className="flex justify-between gap-3">
           <dt className="truncate text-muted-foreground">{name}</dt>
