@@ -101,9 +101,11 @@ A sidebar with four pages. "It's lagging now" is at the bottom of it, so it's wi
 - **Monitor:** what the PC is doing now, with the last minute of it, and the top apps.
 - **Doors and corners:** recordings and their findings.
 - **Services:** dev servers and tools.
-- **Settings:** the ones the watchdog follows.
+- **Watchdog:** the settings of the PC that ROCI keeps an eye on. It isn't called Settings, because that would sound like ROCI's own.
 
 The Monitor page measures once a second, only while the window is open, with the same code as a recording (`meter.rs`). Cyan is for measurements, so orange can keep meaning "press this". A gauge changes color when something is high or full, and says so in words.
+
+**Network use per app** comes from the byte counts that Windows keeps to estimate energy use (`NtQueryInformationProcess`, class 76). They aren't documented, don't include traffic within the PC, and can only be read for programs running as the same user. When at least a fifth of the traffic is from programs that can't be read, such as backup services, the table shows it as "System programs" while sorted by network. Reading those too would take admin rights.
 
 Temperatures, clock speeds and fans aren't shown. Reading the CPU's needs a driver with admin rights, and polling sensors can itself cause stutter.
 
@@ -150,7 +152,7 @@ Everything is sampled once a second, apart from the Wi-Fi band (every 15 seconds
 | CPU and I/O of the busiest apps, and page reads | One `NtQuerySystemInformation` snapshot of all processes, without opening each one |
 | Free memory, and the biggest app when there's little left | `GlobalMemoryStatusEx`, and the same snapshot |
 | Time per read or write on the slowest disk | `IOCTL_DISK_PERFORMANCE`, which needs no admin rights |
-| Graphics card, in total and for the apps that use it most | The `GPU Engine` performance counters, the same as Task Manager |
+| GPU, in total and for the apps that use it most | The `GPU Engine` performance counters, the same as Task Manager |
 | Network traffic | `GetIfTable2`, real adapters only |
 | Fast mouse reports and skips | Raw Input, on its own high-priority thread |
 | The app in front, and whether it responds | `GetForegroundWindow`, `IsHungAppWindow` |
@@ -217,7 +219,7 @@ The rules are in `findings.rs`:
 | --- | --- |
 | App stopped responding | Windows says so about the window in front |
 | CPU full | 90% or more |
-| Graphics card full | 95% or more. Only possible when the app in front uses it most, as a game does |
+| GPU full | 95% or more. Only possible when the app in front uses it most, as a game does |
 | Memory ran out | Under 8% free, and at least 200 page reads a second |
 | Slow disk | 40 ms or more per read or write |
 | Driver | 40% or more of one core spent on interrupts. Likely from 60% |
@@ -308,7 +310,7 @@ This is version 1.
 
 ### 3. Monitor and timeline
 
-- [x] Live view: CPU, memory, disk, graphics card and network, with the top apps.
+- [x] Live view: CPU, GPU, memory, disk and network, with the top apps.
 - [ ] Charts of a recording, with findings marked on them.
 - [ ] "What changed?": driver installs, Windows updates and app installs, read from Windows' own logs.
 - [ ] Compare two recordings, to see whether a fix helped.

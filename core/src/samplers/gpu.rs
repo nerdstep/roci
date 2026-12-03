@@ -30,9 +30,6 @@ use windows_sys::{
 pub struct GpuUse {
     /// The busiest part of the main graphics card, from 0 to 1.
     pub load: f32,
-    /// Its own memory, in bytes.
-    pub memory_used: u64,
-    pub memory_total: u64,
     /// Each process's share of the part it uses most, by process ID.
     pub processes: HashMap<u32, f32>,
 }
@@ -43,6 +40,7 @@ type Adapter = (u32, u32);
 pub struct Gpu {
     query: PDH_HQUERY,
     engines: PDH_HCOUNTER,
+    /// Only to know which cards there are.
     memory: PDH_HCOUNTER,
     /// Each card's own memory. It doesn't change, so it's only asked for once.
     sizes: HashMap<Adapter, u64>,
@@ -100,22 +98,14 @@ impl Gpu {
         if status != 0 {
             bail!("reading the graphics counters failed: {status:#x}");
         }
-        let memory: HashMap<Adapter, f64> = self
-            .values(self.memory)?
-            .into_iter()
-            .filter_map(|(name, bytes)| Some((adapter(&name)?, bytes)))
-            .collect();
-        for &card in memory.keys() {
+        let cards: Vec<Adapter> =
+            self.values(self.memory)?.iter().filter_map(|(name, _)| adapter(name)).collect();
+        for &card in &cards {
             self.sizes.entry(card).or_insert_with(|| memory_size(card).unwrap_or(0));
         }
         // With graphics built into the CPU too, the card that has its own memory.
-        let main = memory.keys().copied().max_by_key(|card| self.sizes[card]);
-        let mut result = usage(main, &self.values(self.engines)?);
-        if let Some(main) = main {
-            result.memory_used = memory[&main] as u64;
-            result.memory_total = self.sizes[&main];
-        }
-        Ok(result)
+        let main = cards.into_iter().max_by_key(|card| self.sizes[card]);
+        Ok(usage(main, &self.values(self.engines)?))
     }
 
     /// A counter's values, with what each is about.
@@ -187,7 +177,7 @@ fn usage(main: Option<Adapter>, engines: &[(String, f64)]) -> GpuUse {
         }
     }
     let load = parts.into_values().fold(0.0, f64::max) / 100.0;
-    GpuUse { load: load.min(1.0) as f32, processes, ..GpuUse::default() }
+    GpuUse { load: load.min(1.0) as f32, processes }
 }
 
 /// The card's own memory, in bytes.

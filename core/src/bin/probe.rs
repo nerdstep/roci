@@ -194,7 +194,7 @@ fn show_now(seconds: u64) -> Result<()> {
             now.sent_kb,
         );
         if let Some(gpu) = now.gpu {
-            println!("  gpu {:.3}, {} of {}", gpu.load, gpu.memory_used, gpu.memory_total);
+            println!("  gpu {:.3}", gpu.load);
         }
     }
     Ok(())

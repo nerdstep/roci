@@ -104,6 +104,11 @@ impl Meter {
         self.last.at
     }
 
+    /// The processes as of the last reading.
+    pub fn running(&self) -> impl Iterator<Item = Id> {
+        self.last.processes.keys().copied()
+    }
+
     pub fn cores(&self) -> usize {
         self.last.cores.len()
     }

@@ -5,8 +5,8 @@ import { Problem } from '@/components/Problem'
 import { Button } from '@/components/ui/button'
 import type { Poll } from '@/lib/poll'
 
-/** The settings the watchdog follows, each next to its normal value. */
-export function Settings({ poll }: { poll: Poll<Setting[]> }) {
+/** The PC's settings that ROCI keeps an eye on, each next to its normal value. */
+export function Watchdog({ poll }: { poll: Poll<Setting[]> }) {
   const { value: settings, error, refresh } = poll
   const [failed, setFailed] = useState<string | null>(null)
 
@@ -23,7 +23,8 @@ export function Settings({ poll }: { poll: Poll<Setting[]> }) {
   return (
     <section className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
-        ROCI tells you when one of these gets worse than usual.
+        ROCI keeps an eye on these settings of your PC, and tells you when one gets worse than
+        usual.
       </p>
       <Problem>{failed ?? error}</Problem>
       {settings?.length === 0 && (

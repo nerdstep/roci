@@ -1,17 +1,17 @@
-import { Activity, DoorOpen, Server, Siren, SlidersHorizontal, Square } from 'lucide-react'
+import { Activity, DoorOpen, Eye, Server, Siren, Square } from 'lucide-react'
 import type { ComponentType } from 'react'
 
 import type { Recordings } from '@/api'
 import { Button } from '@/components/ui/button'
 import { formatTime } from '@/lib/format'
 
-export type Page = 'monitor' | 'recordings' | 'services' | 'settings'
+export type Page = 'monitor' | 'recordings' | 'services' | 'watchdog'
 
 const PAGES: { page: Page; title: string; icon: ComponentType<{ className?: string }> }[] = [
   { page: 'monitor', title: 'Monitor', icon: Activity },
   { page: 'recordings', title: 'Doors and corners', icon: DoorOpen },
   { page: 'services', title: 'Services', icon: Server },
-  { page: 'settings', title: 'Settings', icon: SlidersHorizontal },
+  { page: 'watchdog', title: 'Watchdog', icon: Eye },
 ]
 
 /**

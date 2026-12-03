@@ -6,8 +6,8 @@ import { Monitor } from './components/Monitor'
 import { Problem } from './components/Problem'
 import { Recordings } from './components/Recordings'
 import { Services } from './components/Services'
-import { Settings } from './components/Settings'
 import { Sidebar, type Page } from './components/Sidebar'
+import { Watchdog } from './components/Watchdog'
 import { useMonitor } from './lib/history'
 import { usePoll } from './lib/poll'
 
@@ -15,7 +15,7 @@ const TITLES: Record<Page, string> = {
   monitor: 'Monitor',
   recordings: 'Doors and corners',
   services: 'Services',
-  settings: 'Settings',
+  watchdog: 'Watchdog',
 }
 
 export function App() {
@@ -51,7 +51,7 @@ export function App() {
         }}
         attention={{
           monitor: stuck && `${stuck.title} may be stuck`,
-          settings: worse && `${worse.label} is at ${worse.current}, usually ${worse.normal}`,
+          watchdog: worse && `${worse.label} is at ${worse.current}, usually ${worse.normal}`,
         }}
         running={recordings.value?.running ?? null}
         onLagging={() => {
@@ -74,7 +74,7 @@ export function App() {
           )}
           {page === 'recordings' && <Recordings poll={recordings} run={record} />}
           {page === 'services' && <Services />}
-          {page === 'settings' && <Settings poll={settings} />}
+          {page === 'watchdog' && <Watchdog poll={settings} />}
         </div>
       </main>
     </div>

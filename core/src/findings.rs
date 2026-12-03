@@ -179,7 +179,7 @@ fn find(header: &Header, ticks: &[Tick], needed: usize) -> Vec<Finding> {
         findings.push(Finding {
             cause: Cause::GraphicsFull,
             likely: !expected,
-            title: "The graphics card was full".into(),
+            title: "The GPU was full".into(),
             evidence: format!("It was over 95% for {} of {total} s.{most}", full.len()),
             next: match top {
                 Some((app, _)) if expected => {
@@ -370,7 +370,7 @@ fn summary(header: &Header, ticks: &[Tick]) -> String {
     } else {
         let average = gpu.iter().sum::<f32>() / gpu.len() as f32;
         let most = gpu.iter().copied().fold(0.0, f32::max);
-        format!(" Graphics card {:.0}%, {:.0}% at most.", average * 100.0, most * 100.0)
+        format!(" GPU {:.0}%, {:.0}% at most.", average * 100.0, most * 100.0)
     };
     let mouse = match mouse(ticks) {
         (fast, _) if fast < ENOUGH_FAST => "The mouse moved too little to judge.".into(),

@@ -5,7 +5,8 @@ use std::{collections::HashMap, sync::Mutex, time::Duration};
 use anyhow::Result;
 use roci_core::{
     meter::{Meter, Reading},
-    samplers::system,
+    process,
+    samplers::{processes::Id, system},
 };
 use serde::Serialize;
 use tauri::State;
@@ -19,7 +20,14 @@ const FIRST: Duration = Duration::from_millis(400);
 const TOP: usize = 8;
 
 #[derive(Default)]
-pub struct Monitor(Mutex<Option<Meter>>);
+pub struct Monitor(Mutex<Option<Going>>);
+
+struct Going {
+    meter: Meter,
+    /// What each process had sent and received at `network_at`, where Windows says.
+    network: HashMap<Id, u64>,
+    network_at: u64,
+}
 
 /// Mirrored in `ui/src/api.ts`. Amounts are per second, and shares go from 0 to 1.
 #[derive(Serialize)]
@@ -27,7 +35,7 @@ pub struct MonitorInfo {
     cpu: f32,
     busiest_core: f32,
     interrupts: f32,
-    gpu: Option<GpuInfo>,
+    gpu: Option<f32>,
     memory_used: u64,
     memory_total: u64,
     disk: f32,
@@ -36,15 +44,10 @@ pub struct MonitorInfo {
     drive: Option<DriveInfo>,
     received_kb: u32,
     sent_kb: u32,
+    /// What's left after the apps that Windows gives the network use of.
+    other_network_kb: u32,
     /// The top ones by each column, in no order.
     apps: Vec<AppInfo>,
-}
-
-#[derive(Serialize)]
-struct GpuInfo {
-    load: f32,
-    memory_used: u64,
-    memory_total: u64,
 }
 
 /// The drive Windows is on.
@@ -64,6 +67,8 @@ struct AppInfo {
     gpu: f32,
     memory: u64,
     io_kb: u32,
+    /// Sent and received. `None` if Windows doesn't say, as for system services.
+    network_kb: Option<u32>,
 }
 
 impl Monitor {
@@ -73,26 +78,25 @@ impl Monitor {
     }
 
     fn read(&self) -> Result<MonitorInfo> {
-        let mut meter = self.0.lock().unwrap();
-        let recent = |m: &Meter| system::awake_ms().saturating_sub(m.at()) <= MAX_BREAK_MS;
-        let meter = match meter.take().filter(recent) {
-            Some(going) => meter.insert(going),
+        let mut going = self.0.lock().unwrap();
+        let recent = |g: &Going| system::awake_ms().saturating_sub(g.meter.at()) <= MAX_BREAK_MS;
+        let going = match going.take().filter(recent) {
+            Some(still) => going.insert(still),
             None => {
-                let new = meter.insert(Meter::start()?);
+                let new = going.insert(Going::start()?);
                 std::thread::sleep(FIRST);
                 new
             }
         };
-        let now = meter.read()?;
+        let now = going.meter.read()?;
+        let network = going.network();
+        let known: u64 = network.values().map(|&kb| u64::from(kb)).sum();
+        let total = u64::from(now.received_kb) + u64::from(now.sent_kb);
         Ok(MonitorInfo {
             cpu: now.cpu.load,
             busiest_core: now.cpu.busiest_core,
             interrupts: now.cpu.interrupts,
-            gpu: now.gpu.as_ref().map(|g| GpuInfo {
-                load: g.load,
-                memory_used: g.memory_used,
-                memory_total: g.memory_total,
-            }),
+            gpu: now.gpu.as_ref().map(|g| g.load),
             memory_used: now.memory.total - now.memory.free,
             memory_total: now.memory.total,
             disk: now.disk.active,
@@ -105,13 +109,42 @@ impl Monitor {
             }),
             received_kb: now.received_kb,
             sent_kb: now.sent_kb,
-            apps: top(apps(meter, &now)),
+            other_network_kb: total.saturating_sub(known) as u32,
+            apps: top(apps(&mut going.meter, &now, &network)),
         })
     }
 }
 
+impl Going {
+    fn start() -> Result<Self> {
+        let mut going = Self {
+            meter: Meter::start()?,
+            network: HashMap::new(),
+            network_at: system::awake_ms(),
+        };
+        going.network();
+        Ok(going)
+    }
+
+    /// What each process sent and received since the last time (KB/s), where Windows says.
+    fn network(&mut self) -> HashMap<Id, u32> {
+        let at = system::awake_ms();
+        let seconds = at.saturating_sub(self.network_at).max(1) as f64 / 1000.0;
+        let running = self.meter.running();
+        let now: HashMap<Id, u64> =
+            running.filter_map(|id| Some((id, process::network_bytes(id)?))).collect();
+        let used = now.iter().filter_map(|(id, &bytes)| {
+            let new = bytes.saturating_sub(*self.network.get(id)?);
+            Some((*id, (new as f64 / seconds / 1024.0) as u32))
+        });
+        let used = used.collect();
+        (self.network, self.network_at) = (now, at);
+        used
+    }
+}
+
 /// Every app, with its processes added up.
-fn apps(meter: &mut Meter, now: &Reading) -> Vec<AppInfo> {
+fn apps(meter: &mut Meter, now: &Reading, network: &HashMap<Id, u32>) -> Vec<AppInfo> {
     let cores = meter.cores().max(1) as f32;
     let mut apps: HashMap<String, AppInfo> = HashMap::new();
     for p in &now.processes {
@@ -123,11 +156,15 @@ fn apps(meter: &mut Meter, now: &Reading) -> Vec<AppInfo> {
             gpu: 0.0,
             memory: 0,
             io_kb: 0,
+            network_kb: None,
         });
         total.cpu += p.cores / cores;
         total.gpu = (total.gpu + p.gpu).min(1.0);
         total.memory += p.sample.private_bytes;
         total.io_kb = total.io_kb.saturating_add(p.io_kb);
+        if let Some(kb) = network.get(&p.sample.id) {
+            *total.network_kb.get_or_insert(0) += kb;
+        }
     }
     apps.into_values().collect()
 }
@@ -146,6 +183,8 @@ fn top(mut apps: Vec<AppInfo>) -> Vec<AppInfo> {
     take(&apps);
     apps.sort_by_key(|a| std::cmp::Reverse(a.io_kb));
     take(&apps);
+    apps.sort_by_key(|a| std::cmp::Reverse(a.network_kb));
+    take(&apps);
     top.into_values().collect()
 }
 
@@ -160,18 +199,19 @@ mod tests {
 
     #[test]
     fn keeps_the_first_by_every_column() {
-        let app = |n: usize, cpu, gpu, memory, io_kb| {
+        let app = |n: usize, cpu, gpu, memory, io_kb, network_kb| {
             let name = n.to_string();
-            AppInfo { key: name.clone(), title: name, cpu, gpu, memory, io_kb }
+            AppInfo { key: name.clone(), title: name, cpu, gpu, memory, io_kb, network_kb }
         };
-        let mut apps: Vec<AppInfo> = (0..50).map(|n| app(n, 0.1, 0.1, 100, 100)).collect();
-        apps.push(app(100, 0.9, 0.0, 0, 0));
-        apps.push(app(101, 0.0, 0.9, 0, 0));
-        apps.push(app(102, 0.0, 0.0, 900, 0));
-        apps.push(app(103, 0.0, 0.0, 0, 900));
+        let mut apps: Vec<AppInfo> = (0..50).map(|n| app(n, 0.1, 0.1, 100, 100, Some(1))).collect();
+        apps.push(app(100, 0.9, 0.0, 0, 0, None));
+        apps.push(app(101, 0.0, 0.9, 0, 0, None));
+        apps.push(app(102, 0.0, 0.0, 900, 0, None));
+        apps.push(app(103, 0.0, 0.0, 0, 900, None));
+        apps.push(app(104, 0.0, 0.0, 0, 0, Some(900)));
         let top = top(apps);
-        assert!(top.len() <= 4 * TOP);
-        for key in ["100", "101", "102", "103"] {
+        assert!(top.len() <= 5 * TOP);
+        for key in ["100", "101", "102", "103", "104"] {
             assert!(top.iter().any(|a| a.key == key), "{key}");
         }
     }

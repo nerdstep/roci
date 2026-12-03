@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
-import type { Monitor as Reading, MonitorApp, Setting } from '@/api'
+import type { Monitor as Reading, Setting } from '@/api'
 import { Bar, Gauge, type Limits } from '@/components/Gauge'
 import { Problem } from '@/components/Problem'
 import { Sparkline } from '@/components/Sparkline'
@@ -24,7 +24,7 @@ export function Monitor({ poll, wifi }: { poll: Poll<Live>; wifi: Setting | unde
       {live ? (
         <>
           <Meters now={live.now} history={live.history} wifi={wifi} />
-          <TopApps apps={live.now.apps} />
+          <TopApps now={live.now} />
         </>
       ) : (
         !error && <p className="text-sm text-muted-foreground">Taking a first look…</p>
@@ -55,28 +55,21 @@ function Meters({
         </div>
         <Sparkline label="CPU" values={history.map((h) => h.cpu)} most={1} format={formatPercent} />
       </Card>
-      <Card title="Graphics card" wide>
-        {gpu ? (
+      <Card title="GPU" wide>
+        {gpu === null ? (
+          <p className="text-sm text-muted-foreground">Windows doesn’t say how busy it is.</p>
+        ) : (
           <>
-            <div className="flex items-center gap-5">
-              <Gauge label="Graphics card" share={gpu.load} limits={GPU} caption="Load" />
-              <div className="min-w-0 flex-1">
-                <Bar
-                  label="Its memory"
-                  share={gpu.memory_total ? gpu.memory_used / gpu.memory_total : 0}
-                  value={`${formatBytes(gpu.memory_used)} of ${formatBytes(gpu.memory_total)}`}
-                />
-              </div>
-            </div>
+            <Centered>
+              <Gauge label="GPU" share={gpu} limits={GPU} caption="Load" />
+            </Centered>
             <Sparkline
-              label="Graphics card"
-              values={history.map((h) => h.gpu?.load ?? 0)}
+              label="GPU"
+              values={history.map((h) => h.gpu ?? 0)}
               most={1}
               format={formatPercent}
             />
           </>
-        ) : (
-          <p className="text-sm text-muted-foreground">Windows doesn’t say how busy it is.</p>
         )}
       </Card>
 
@@ -175,12 +168,12 @@ function Rate({ icon, kb }: { icon: ReactNode; kb: number }) {
   )
 }
 
-type Column = 'cpu' | 'gpu' | 'memory' | 'io_kb'
+type Column = 'cpu' | 'gpu' | 'memory' | 'io_kb' | 'network_kb'
 
 const COLUMNS: { key: Column; title: string; hint?: string; format: (value: number) => string }[] =
   [
     { key: 'cpu', title: 'CPU', format: formatPercent },
-    { key: 'gpu', title: 'Graphics', format: formatPercent },
+    { key: 'gpu', title: 'GPU', format: formatPercent },
     { key: 'memory', title: 'Memory', format: formatMemory },
     {
       key: 'io_kb',
@@ -188,12 +181,42 @@ const COLUMNS: { key: Column; title: string; hint?: string; format: (value: numb
       hint: 'What it reads and writes, on disk or elsewhere',
       format: formatRate,
     },
+    {
+      key: 'network_kb',
+      title: 'Network',
+      hint: 'What it sends and receives',
+      format: formatRate,
+    },
   ]
 const ROWS = 7
+/** Less can be packet headers, which apps aren't counted for, or a difference in timing. */
+const OTHER = { kb: 100, share: 0.2 }
 
-function TopApps({ apps }: { apps: MonitorApp[] }) {
+type Row = { key: string; title: string; hint?: string } & Record<Column, number | null>
+
+/** The programs whose network use Windows keeps to itself, as one. */
+const other = (network_kb: number): Row => ({
+  key: '(other)',
+  title: 'System programs',
+  hint: 'Windows doesn’t say which, so this is what’s left of the total. Backup and update services are often among them.',
+  cpu: null,
+  gpu: null,
+  memory: null,
+  io_kb: null,
+  network_kb,
+})
+
+function TopApps({ now }: { now: Reading }) {
   const [by, setBy] = useState<Column>('cpu')
-  const sorted = apps.toSorted((a, b) => b[by] - a[by] || b.memory - a.memory).slice(0, ROWS)
+  const apps: Row[] = now.apps
+  const least = Math.max(OTHER.kb, (now.sent_kb + now.received_kb) * OTHER.share)
+  const all =
+    by === 'network_kb' && now.other_network_kb >= least
+      ? [...apps, other(now.other_network_kb)]
+      : apps
+  const sorted = all
+    .toSorted((a, b) => (b[by] ?? -1) - (a[by] ?? -1) || (b.memory ?? 0) - (a.memory ?? 0))
+    .slice(0, ROWS)
   return (
     <section className="rounded-xl border bg-card">
       <table className="w-full table-fixed text-sm">
@@ -207,7 +230,7 @@ function TopApps({ apps }: { apps: MonitorApp[] }) {
                 key={c.key}
                 scope="col"
                 aria-sort={c.key === by ? 'descending' : undefined}
-                className="w-[16%] px-4 py-2.5 text-right font-medium"
+                className="w-[14%] py-2.5 pr-4 text-right font-medium"
               >
                 <button
                   type="button"
@@ -228,22 +251,36 @@ function TopApps({ apps }: { apps: MonitorApp[] }) {
               <th
                 scope="row"
                 className="truncate px-4 py-1.5 text-left font-normal"
-                title={a.title}
+                title={a.hint ?? a.title}
               >
                 {a.title}
               </th>
               {COLUMNS.map((c) => (
-                <td
-                  key={c.key}
-                  className={`px-4 py-1.5 text-right tabular-nums ${c.key === by ? '' : 'text-muted-foreground'}`}
-                >
-                  {c.format(a[c.key])}
-                </td>
+                <Amount key={c.key} value={a[c.key]} format={c.format} sorted={c.key === by} />
               ))}
             </tr>
           ))}
         </tbody>
       </table>
     </section>
+  )
+}
+
+function Amount({
+  value,
+  format,
+  sorted,
+}: {
+  value: number | null
+  format: (value: number) => string
+  sorted: boolean
+}) {
+  return (
+    <td
+      className={`py-1.5 pr-4 text-right whitespace-nowrap tabular-nums ${sorted ? '' : 'text-muted-foreground'}`}
+      title={value === null ? 'Windows doesn’t say' : undefined}
+    >
+      {value === null ? '–' : format(value)}
+    </td>
   )
 }

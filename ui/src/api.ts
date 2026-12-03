@@ -95,7 +95,7 @@ export interface Monitor {
   busiest_core: number
   /** The share of its time that one core spent on drivers' interrupts. */
   interrupts: number
-  gpu: { load: number; memory_used: number; memory_total: number } | null
+  gpu: number | null
   memory_used: number
   memory_total: number
   /** The share of the time that the busiest disk had something to do. */
@@ -107,6 +107,8 @@ export interface Monitor {
   drive: { name: string; used: number; total: number } | null
   received_kb: number
   sent_kb: number
+  /** What's left after the apps that Windows gives the network use of. */
+  other_network_kb: number
   /** The top ones by each column, in no order. */
   apps: MonitorApp[]
 }
@@ -119,6 +121,8 @@ export interface MonitorApp {
   gpu: number
   memory: number
   io_kb: number
+  /** Sent and received. Null if Windows doesn't say, as for system services. */
+  network_kb: number | null
 }
 
 export const api = {

@@ -29,15 +29,26 @@ pub fn show_main(app: &AppHandle) {
     let app = app.clone();
     // On its own thread: on Windows, creating a window inside an event handler deadlocks.
     std::thread::spawn(move || {
+        let (width, height) = size(&app);
         let window = WebviewWindowBuilder::new(&app, MAIN_WINDOW, WebviewUrl::default())
             .title("ROCI")
-            .inner_size(1040.0, 860.0)
+            .inner_size(width, height)
             .min_inner_size(720.0, 480.0)
             .build();
         if let Err(e) = window {
             eprintln!("opening the window failed: {e}");
         }
     });
+}
+
+/// Enough for the Monitor page without scrolling, or what the screen has room for.
+fn size(app: &AppHandle) -> (f64, f64) {
+    const WANTED: (f64, f64) = (1040.0, 880.0);
+    /// The title bar, and a little space.
+    const AROUND: f64 = 48.0;
+    let Ok(Some(screen)) = app.primary_monitor() else { return WANTED };
+    let room = screen.work_area().size.to_logical::<f64>(screen.scale_factor());
+    (WANTED.0.min(room.width - AROUND), WANTED.1.min(room.height - AROUND))
 }
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {

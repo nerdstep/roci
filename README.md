@@ -4,7 +4,7 @@ ROCI (Resource Observation & Cause Investigator) is a small Windows tray app for
 
 **What works now:**
 
-The Monitor page shows how busy the CPU, graphics card, memory, disk and network are, and the apps that use them most.
+The Monitor page shows how busy the CPU, GPU, memory, disk and network are, and the apps that use them most.
 
 The Services screen lists running dev servers and tools, such as Vite or an MCP server, with their port, folder, age and memory. You can stop one, along with everything it started.
 
