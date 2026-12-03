@@ -39,9 +39,14 @@ struct Entry {
     pagefile: usize,
     peak_pagefile: usize,
     private_bytes: usize,
+    /// Counts of reads, writes and others.
+    io_operations: [i64; 3],
+    read_bytes: i64,
+    written_bytes: i64,
 }
 
 const _: () = assert!(offset_of!(Entry, created) == 32 && offset_of!(Entry, private_bytes) == 200);
+const _: () = assert!(offset_of!(Entry, read_bytes) == 232);
 
 /// A process. Windows reuses process IDs, so the start time is part of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -62,6 +67,10 @@ pub struct Sample {
     pub cpu: i64,
     /// Memory it has reserved for itself, in RAM or not.
     pub private_bytes: u64,
+    /// Read and written so far, from disk or elsewhere.
+    pub io_bytes: u64,
+    /// Times so far it waited for its memory to be read from disk. Wraps around.
+    pub page_reads: u32,
 }
 
 pub fn sample() -> Result<Vec<Sample>> {
@@ -110,6 +119,8 @@ pub fn sample() -> Result<Vec<Sample>> {
             name: name.strip_suffix(".exe").unwrap_or(&name).to_string(),
             cpu: entry.user_time + entry.kernel_time,
             private_bytes: entry.private_bytes as u64,
+            io_bytes: (entry.read_bytes + entry.written_bytes) as u64,
+            page_reads: entry.hard_faults,
         });
         if entry.next_entry_offset == 0 {
             return Ok(samples);

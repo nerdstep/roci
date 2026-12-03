@@ -160,7 +160,15 @@ mod tests {
 
     fn s(pid: u32, created: i64, parent_pid: u32, name: &str) -> Sample {
         let id = Id { pid, created };
-        Sample { id, parent_pid, name: name.into(), cpu: 0, private_bytes: 10 }
+        Sample {
+            id,
+            parent_pid,
+            name: name.into(),
+            cpu: 0,
+            private_bytes: 10,
+            io_bytes: 0,
+            page_reads: 0,
+        }
     }
 
     fn listens(pid: u32, port: u16) -> HashMap<u32, Ports> {

@@ -1,5 +1,6 @@
 mod busy;
 mod desktop;
+mod recordings;
 mod services;
 mod store;
 mod watchdog;
@@ -8,6 +9,7 @@ use std::{fs, path::PathBuf, time::Duration};
 
 use busy::BusyApps;
 use desktop::MINIMIZED_ARG;
+use recordings::Recordings;
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_window_state::StateFlags;
@@ -40,13 +42,17 @@ pub fn run() {
             busy::list_busy,
             busy::ignore_app,
             busy::stop_ignoring_app,
+            recordings::list_recordings,
+            recordings::start_recording,
+            recordings::stop_recording,
+            recordings::lagging_now,
+            recordings::delete_recording,
             services::list_services,
             services::stop_service,
             watchdog::list_settings,
             watchdog::accept_setting,
         ])
         .setup(move |app| {
-            desktop::setup_tray(app.handle())?;
             let folder = match test_folder {
                 Some(folder) => folder,
                 None => app.path().app_data_dir()?,
@@ -54,6 +60,8 @@ pub fn run() {
             fs::create_dir_all(&folder)?;
             app.manage(Watch::new(&folder));
             app.manage(BusyApps::new(&folder));
+            app.manage(Recordings::new(&folder)?);
+            desktop::setup_tray(app.handle())?;
             let handle = app.handle().clone();
             std::thread::Builder::new().name("watching".into()).spawn(move || {
                 loop {

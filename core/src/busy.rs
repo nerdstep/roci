@@ -282,7 +282,15 @@ mod tests {
         fn check(&mut self, front: u32) -> usize {
             let sample = |pid, created, name: &str, cpu| {
                 let id = Id { pid, created };
-                Sample { id, parent_pid: 1, name: name.into(), cpu, private_bytes: 0 }
+                Sample {
+                    id,
+                    parent_pid: 1,
+                    name: name.into(),
+                    cpu,
+                    private_bytes: 0,
+                    io_bytes: 0,
+                    page_reads: 0,
+                }
             };
             let running = [
                 // The idle process, which is always "busy".
@@ -290,7 +298,7 @@ mod tests {
                 sample(APP, self.created, "app", self.cpu),
                 sample(OTHER, 0, "other", 0),
             ];
-            let attention = Attention { front: Some(front), idle_ms: self.idle_ms };
+            let attention = Attention { front: Some(front), hung: false, idle_ms: self.idle_ms };
             let identify = |s: &Sample| App { key: s.name.clone(), title: s.name.to_uppercase() };
             self.busy.check(self.clock, &running, &attention, identify).len()
         }

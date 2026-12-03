@@ -8,6 +8,7 @@ use std::{
 };
 
 use roci_core::{
+    recording::Worse,
     samplers::{display, wifi},
     watchdog::{self, Alert, Value, Watchdog},
 };
@@ -56,6 +57,17 @@ impl Watch {
         for alert in alerts {
             notify(app, &alert);
         }
+    }
+
+    /// The settings that are worse than usual, as of the last check.
+    pub fn worse(&self) -> Vec<Worse> {
+        let status = self.dog.lock().unwrap().status();
+        let worse = status.into_iter().filter(|s| s.worse).map(|s| Worse {
+            label: s.reading.label,
+            current: s.reading.value,
+            normal: s.normal,
+        });
+        worse.collect()
     }
 
     /// Changes the watchdog, then saves the normal values if they're different and updates

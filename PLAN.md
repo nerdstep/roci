@@ -4,7 +4,7 @@ ROCI (Resource Observation & Cause Investigator) is a small Windows tray app tha
 
 The name is also the Rocinante's nickname in *The Expanse*, which makes it a sibling to Tightbeam. It's "ROCI" in text and `roci` in code, and it's said "ROSS-ee".
 
-Status: 3 December 2026. The app runs in the tray, lists dev services, watches the refresh rate and Wi-Fi band, and notices stuck apps. Milestone 0 is done apart from a few open checks.
+Status: 3 December 2026. The app runs in the tray, lists dev services, watches the refresh rate and Wi-Fi band, notices stuck apps, and makes recordings that end in a likely cause. Everything planned for version 1 has a first version. Milestone 0 is done apart from a few open checks.
 
 ## Why build it
 
@@ -62,7 +62,7 @@ ROCI is a single Tauri app. The checks, tray and notifications run in Rust. The 
 
 - `tauri.conf.json` defines no window at startup. `show_main` builds it.
 - Closing the window is allowed. The app handles `RunEvent::ExitRequested` so that losing its last window doesn't quit it.
-- UI state worth keeping lives in Rust or SQLite, because the webview starts fresh each time.
+- UI state worth keeping lives in Rust or in files, because the webview starts fresh each time.
 
 It works. Over three rounds of opening and closing a release build with the Services screen:
 
@@ -84,7 +84,7 @@ These are separate, and only watching is always on:
 ### Parts
 
 ```text
-samplers ──> engine ──> SQLite (recordings)
+samplers ──> engine ──> files (recordings)
                │
                ├──> detectors ──> tray, notifications
                └──> commands and events ──> React UI (while open)
@@ -129,16 +129,23 @@ Being busy isn't a problem by itself: games, builds and video exports are suppos
 
 ### What a recording samples
 
-| Sampler | How often | Source | Notes |
-| --- | --- | --- | --- |
-| Processes | 5 s | One `NtQuerySystemInformation` snapshot | CPU, memory, I/O and handles for every process in one call, without opening each one. Takes about 3.5 ms |
-| System | 5 s | Windows performance APIs | CPU, memory, disk and network totals |
-| Mouse | On input | Raw Input on its own thread | Summarized each second, only while the mouse moves |
-| Display | On change, and every 60 s | `WM_DISPLAYCHANGE`, `EnumDisplaySettings` | Resolution and refresh rate per monitor |
-| Wi-Fi | 15 s | Native Wi-Fi API | Band, channel and signal |
-| Ports | 60 s | TCP and UDP tables | Counts per app, and a full list when unusually high |
+Everything is sampled once a second, apart from the Wi-Fi band (every 15 seconds). Measured with the window closed, recording costs about 0.14% of one core, 7 MB of memory and 1.3 MB of disk an hour.
 
-Sleep and wake are recorded too, so a gap in the data isn't mistaken for a freeze.
+| What | Source |
+| --- | --- |
+| CPU and drivers' interrupts, per core | `NtQuerySystemInformation` |
+| CPU and I/O of the busiest apps, and page reads | One `NtQuerySystemInformation` snapshot of all processes, without opening each one |
+| Free memory, and the biggest app when there's little left | `GlobalMemoryStatusEx`, and the same snapshot |
+| Time per read or write on the slowest disk | `IOCTL_DISK_PERFORMANCE`, which needs no admin rights |
+| Network traffic | `GetIfTable2`, real adapters only |
+| Fast mouse reports and skips | Raw Input, on its own high-priority thread |
+| The app in front, and whether it responds | `GetForegroundWindow`, `IsHungAppWindow` |
+| Settings that are worse than usual | The settings watchdog |
+| How late Windows let ROCI continue | Its own timer. Half a second or more means everything stood still |
+
+Time asleep isn't counted, so it can't be mistaken for a freeze.
+
+**Not sampled yet:** the graphics card, and port counts per app. A port leak builds up over days, so it belongs with watching rather than in a recording.
 
 ### Detecting a choppy mouse
 
@@ -182,15 +189,33 @@ Stopping a service:
 
 ### Findings
 
-A finding has a cause, a confidence level, the evidence and a suggested next step. For example:
+A finding has a cause, how sure it is (likely or possible), the evidence and a suggested next step. For example:
 
-> **Likely: mouse connection.** Reports went missing after 2.7% of fast movements, when 0.1% is usual. CPU at 19%, display at its usual refresh rate. Wi-Fi was on 2.4 GHz and busy. Try 5 GHz, or move the receiver.
+> **Likely: The mouse's connection.** Reports went missing after 2.7% of fast movements, when 0.1% is usual. Wi-Fi was on 2.4 GHz, which most wireless mice use too. Move Wi-Fi to 5 GHz, or put the mouse's receiver closer to it.
 
-Ranking starts as simple hand-written rules. When nothing stands out, it says so instead of guessing.
+**"It's lagging now"** covers the 30 seconds before it was pressed, if a recording was on, and the minute after. A cause has to show for 3 seconds. Pressing it again within that minute changes nothing.
+
+**Without it,** a recording is searched a minute at a time for likely causes that show for at least 6 seconds. Minutes in a row with the same cause become one slow zone, and the five longest are shown.
+
+The rules are in `findings.rs`:
+
+| Cause | Rule |
+| --- | --- |
+| App stopped responding | Windows says so about the window in front |
+| CPU full | 90% or more |
+| Memory ran out | Under 8% free, and at least 200 page reads a second |
+| Slow disk | 40 ms or more per read or write |
+| Driver | 40% or more of one core spent on interrupts. Likely from 60% |
+| Mouse's connection | Skip rate of 1% or more over at least 300 fast reports. Likely from 2%, unless the CPU was full |
+| Setting | The watchdog says it's worse than usual. Only possible for Wi-Fi |
+| Freeze | ROCI continued half a second late. Only possible when something else is likely |
+| Busy app | A full core nearly all the time in the background, with room left on the CPU. Only possible |
+
+When none fits, it says that nothing stood out, and shows what it measured. Apart from the mouse's, the thresholds are first guesses that haven't met real lag yet.
 
 ### Storage and privacy
 
-- Normal settings and ignored apps are in small JSON files in the app's data folder. Recordings will go in SQLite, using Tightbeam's WAL and `user_version` migration pattern.
+- Normal settings and ignored apps are in small JSON files in the app's data folder. Each recording is a text file with a line of JSON per second, written as it happens, so a crash loses at most the last line.
 - Nothing is saved unless a recording is on, apart from settings. Recordings stay until deleted.
 - Only the busiest processes are stored for each sample, not all 300 or so.
 - **Mouse:** timing and distance only, never cursor positions or clicks. The keyboard is never read.
@@ -218,7 +243,7 @@ Copy the code rather than sharing a library. The overlap is mostly setup, and th
 | `api.ts` and `store.ts` | Keep the pattern (typed commands, Rust events, one TanStack Store) and write new contents |
 | `lib.rs`: `run()`, plugins, test mode | Adapt: new window lifecycle, and `ROCI_DATA_DIR` for test mode |
 | `desktop.rs`: tray, notification throttle, icon dot | Adapt: the dot means "new finding" |
-| `db.rs`: opening, migrations, settings table | Adapt the first part and leave the message log |
+| `db.rs`: opening, migrations, settings table | Leave. Files turned out to be enough |
 | `idle.rs`: `idle_for()` | Done, in `samplers/attention.rs` |
 | `.github/workflows/ci.yml` | Adapt: Windows only for Rust |
 | `updates.rs`, `UpdateBar.tsx`, `release.yml`, `release.ps1` | Later, if it's shared with anyone. It needs its own signing key |
@@ -258,9 +283,9 @@ A console program, `probe`, that prints live readings. No UI and no database.
 
 - [x] Settings watchdog, with "this is my new normal" when a change was deliberate.
 - [x] Stuck app detector, with a per-app "ignore".
-- [ ] Recording: start, stop, a time limit, and the samplers that don't exist yet.
-- [ ] "It's lagging now": marks the moment in a recording, or records for 60 seconds, then ranks causes.
-- [ ] The "Doors and corners" screen: recordings, their slow zones and findings.
+- [x] Recording: start, stop, a time limit, and the samplers it needs.
+- [x] "It's lagging now": marks the moment in a recording, or records for 60 seconds, then ranks causes.
+- [x] The "Doors and corners" screen: recordings, their slow zones and findings.
 
 **Done when** it catches a refresh rate change, a Wi-Fi band change and a deliberately stuck test program, with no more than one false alarm in a week of normal use.
 
@@ -296,6 +321,7 @@ This comes last because it's the only part that changes system settings. Startup
 
 - **The repo starts private and is meant to go public.** Write docs and commits for strangers from the start. Recordings from real PCs stay out of the repo, and test data is made up or scrubbed.
 - **Recording is on demand.** It's for troubleshooting, so it's never on by default.
+- **Recordings are files, not a database.** Each is written once, from start to end, and always read as a whole. Deleting one is deleting a file.
 - **Nothing is closed automatically,** in any version. Version 1 only notifies about stuck apps, and stops services when asked.
 - **CI is manual while the repo is private,** to save Actions minutes. Turn it on for pushes and pull requests when it goes public.
 - **Still open: the license.** Choose one before the repo goes public.

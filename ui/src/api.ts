@@ -49,7 +49,53 @@ export interface Busy {
   ignored: { key: string; title: string }[]
 }
 
+/** A likely or possible cause. */
+export interface Finding {
+  likely: boolean
+  title: string
+  evidence: string
+  next: string
+}
+
+/** A stretch of a recording when the PC was slow. Times count from its start. */
+export interface Zone {
+  from_ms: number
+  to_ms: number
+  /** When "It's lagging now" was pressed. */
+  mark_ms: number | null
+  /** The most likely first. Empty when nothing stood out. */
+  findings: Finding[]
+  summary: string
+}
+
+export interface Recording {
+  /** When it started, in milliseconds since 1970. */
+  id: number
+  ms: number
+  zones: Zone[]
+  /** Why it can't be read. */
+  error: string | null
+}
+
+export interface Recordings {
+  running: {
+    id: number
+    ms: number
+    limit_ms: number
+    /** "It's lagging now" was pressed in the last minute. */
+    looking: boolean
+  } | null
+  /** The newest first. */
+  recordings: Recording[]
+}
+
 export const api = {
+  listRecordings: () => invoke<Recordings>('list_recordings'),
+  startRecording: (minutes: number) => invoke<void>('start_recording', { minutes }),
+  stopRecording: () => invoke<void>('stop_recording'),
+  /** Marks the moment in the running recording, or starts one of a minute. */
+  laggingNow: () => invoke<void>('lagging_now'),
+  deleteRecording: (id: number) => invoke<void>('delete_recording', { id }),
   listBusy: () => invoke<Busy>('list_busy'),
   /** Stops alerts about an app that's busy now. */
   ignoreApp: (key: string) => invoke<void>('ignore_app', { key }),

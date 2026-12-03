@@ -5,6 +5,7 @@ use std::{
     mem::{MaybeUninit, size_of},
     ptr::{null, null_mut},
     sync::mpsc::{Receiver, Sender, channel},
+    thread::JoinHandle,
     time::Instant,
 };
 
@@ -12,19 +13,27 @@ use anyhow::{Context, Result, bail};
 use windows_sys::{
     Win32::{
         Foundation::HANDLE,
+        System::Threading::{
+            GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
+        },
         UI::{
             Input::{
                 GetRawInputData, GetRawInputDeviceInfoW, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER,
-                RID_INPUT, RIDEV_INPUTSINK, RIDI_DEVICENAME, RIM_TYPEMOUSE,
+                RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE, RIDI_DEVICENAME, RIM_TYPEMOUSE,
                 RegisterRawInputDevices,
             },
             WindowsAndMessaging::{
-                CreateWindowExW, DispatchMessageW, GetMessageW, HWND_MESSAGE, WM_INPUT,
+                CreateWindowExW, DispatchMessageW, GetMessageW, HWND_MESSAGE, PostThreadMessageW,
+                WM_INPUT, WM_QUIT,
             },
         },
     },
     w,
 };
+
+/// Generic desktop page, mouse. INPUTSINK: also while other apps have focus.
+const MOUSE: RAWINPUTDEVICE =
+    RAWINPUTDEVICE { usUsagePage: 1, usUsage: 2, dwFlags: RIDEV_INPUTSINK, hwndTarget: null_mut() };
 
 #[derive(Debug, Clone, Copy)]
 pub struct Motion {
@@ -35,20 +44,47 @@ pub struct Motion {
     pub dy: i32,
 }
 
-/// Starts listening, on a thread of its own, until the receiver is dropped.
-pub fn watch() -> Result<Receiver<Motion>> {
+/// Listens on a thread of its own until it's dropped. Only one at a time gets any motion:
+/// Windows has one place per program to send it.
+pub struct Mouse {
+    pub motions: Receiver<Motion>,
+    thread: Option<JoinHandle<()>>,
+    thread_id: u32,
+}
+
+impl Drop for Mouse {
+    fn drop(&mut self) {
+        // SAFETY: plain values. The thread has a message queue, since it made a window.
+        unsafe { PostThreadMessageW(self.thread_id, WM_QUIT, 0, 0) };
+        // Until it's gone, so it can't undo what a next one asks for.
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+pub fn watch() -> Result<Mouse> {
     let (motions, receiver) = channel();
     let (ready, started) = channel();
-    std::thread::Builder::new().name("mouse".into()).spawn(move || {
+    let thread = std::thread::Builder::new().name("mouse".into()).spawn(move || {
         let registered = register();
         let ok = registered.is_ok();
-        let _ = ready.send(registered);
+        // SAFETY: no arguments, then this thread's own pseudo-handle. Other programs keeping
+        // the CPU busy shouldn't look like late reports.
+        let id = unsafe {
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+            GetCurrentThreadId()
+        };
+        let _ = ready.send(registered.map(|()| id));
         if ok {
             listen(&motions);
+            let stop = RAWINPUTDEVICE { dwFlags: RIDEV_REMOVE, hwndTarget: null_mut(), ..MOUSE };
+            // SAFETY: one valid device and its size.
+            unsafe { RegisterRawInputDevices(&stop, 1, size_of::<RAWINPUTDEVICE>() as u32) };
         }
     })?;
-    started.recv().context("the mouse thread stopped")??;
-    Ok(receiver)
+    let thread_id = started.recv().context("the mouse thread stopped")??;
+    Ok(Mouse { motions: receiver, thread: Some(thread), thread_id })
 }
 
 /// Asks for mouse input, delivered to a hidden window on this thread.
@@ -61,9 +97,7 @@ fn register() -> Result<()> {
     if window.is_null() {
         bail!("creating the input window failed: {}", std::io::Error::last_os_error());
     }
-    // Generic desktop page, mouse. INPUTSINK: also while other apps have focus.
-    let mouse =
-        RAWINPUTDEVICE { usUsagePage: 1, usUsage: 2, dwFlags: RIDEV_INPUTSINK, hwndTarget: window };
+    let mouse = RAWINPUTDEVICE { hwndTarget: window, ..MOUSE };
     // SAFETY: one valid device and its size.
     if unsafe { RegisterRawInputDevices(&mouse, 1, size_of::<RAWINPUTDEVICE>() as u32) } == 0 {
         bail!("registering for mouse input failed: {}", std::io::Error::last_os_error());

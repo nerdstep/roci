@@ -9,7 +9,9 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use roci_core::{
-    busy, process,
+    busy, findings, process,
+    recorder::{self, Command, Recorder},
+    recording::{self, Writer},
     samplers::{
         self, attention, mouse, ports,
         processes::{self, Id},
@@ -26,6 +28,8 @@ probe wifi                              the Wi-Fi band and signal
 probe displays                          resolution and refresh rate
 probe ports                             the processes using the most ports
 probe busy [seconds]                    the processes using the most CPU
+probe record <seconds> <recording.jsonl> what makes the PC slow: pretends it's lagging
+probe findings <recording.jsonl>        the same, from a recording
 probe services                          dev servers and tools that are running
 probe stop <process id> [--yes]         stops one of those, and what it started";
 
@@ -50,6 +54,8 @@ fn main() -> Result<()> {
         ["ports"] => show_ports(),
         ["busy"] => show_busy(5),
         ["busy", seconds] => show_busy(number(seconds)?),
+        ["record", seconds, file] => record(number(seconds)?, file),
+        ["findings", file] => show_findings(file),
         ["services"] => show_services(),
         ["stop", pid] => stop(number(pid)?, false),
         ["stop", pid, "--yes"] => stop(number(pid)?, true),
@@ -72,7 +78,7 @@ fn show_skips(skips: &Skips) {
 }
 
 fn watch_mouse(seconds: u64, recording: Option<&str>) -> Result<()> {
-    let motions = mouse::watch()?;
+    let mouse = mouse::watch()?;
     let mut file = recording.map(File::create_new).transpose()?.map(BufWriter::new);
     if let Some(file) = &mut file {
         writeln!(file, "us,mouse,dx,dy")?;
@@ -83,7 +89,7 @@ fn watch_mouse(seconds: u64, recording: Option<&str>) -> Result<()> {
         let (mut reports, mut skipped) = (0, 0);
         let end = start + Duration::from_secs(second + 1);
         while let Some(left) = end.checked_duration_since(Instant::now()) {
-            let Ok(motion) = motions.recv_timeout(left) else { break };
+            let Ok(motion) = mouse.motions.recv_timeout(left) else { break };
             let index = mice.iter().position(|(device, _)| *device == motion.device);
             let index = index.unwrap_or_else(|| {
                 mice.push((motion.device, Skips::default()));
@@ -161,6 +167,29 @@ fn show_busy(seconds: u64) -> Result<()> {
     let front = running.iter().find(|s| Some(s.id.pid) == now.front);
     let front = front.map_or("nothing", |s| &s.name);
     println!("In front: {front}. Last input {} s ago.", now.idle_ms / 1000);
+    Ok(())
+}
+
+fn record(seconds: u64, file: &str) -> Result<()> {
+    let recorder = Recorder::start()?;
+    let mut writer = Writer::create(file.as_ref(), recorder.header())?;
+    let (commands, receiver) = std::sync::mpsc::channel();
+    commands.send(Command::Mark)?;
+    recorder::run(recorder, &mut writer, &receiver, seconds * 1000, Vec::new, |_| {})?;
+    show_findings(file)
+}
+
+fn show_findings(file: &str) -> Result<()> {
+    for zone in findings::zones(&recording::read(file.as_ref())?) {
+        println!("{} to {} s. {}", zone.from_ms / 1000, zone.to_ms / 1000, zone.summary);
+        for f in &zone.findings {
+            let sure = if f.likely { "Likely" } else { "Possible" };
+            println!("  {sure}: {}. {} {}", f.title, f.evidence, f.next);
+        }
+        if zone.findings.is_empty() {
+            println!("  Nothing stood out.");
+        }
+    }
     Ok(())
 }
 

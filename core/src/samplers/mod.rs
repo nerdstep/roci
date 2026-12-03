@@ -5,4 +5,5 @@ pub mod display;
 pub mod mouse;
 pub mod ports;
 pub mod processes;
+pub mod system;
 pub mod wifi;

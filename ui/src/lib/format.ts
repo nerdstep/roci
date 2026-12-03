@@ -18,6 +18,15 @@ export function shortPath(path: string): string {
   return parts.length > 2 ? `…\\${parts.slice(-2).join('\\')}` : path
 }
 
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** A time within a recording, such as `1:05` or `1:02:05`. */
+export function formatTime(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000))
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
+}
+
 /** CPU use, such as `1 core` or `2.5 cores`. */
 export function formatCores(cores: number): string {
   const rounded = Math.round(cores * 10) / 10
