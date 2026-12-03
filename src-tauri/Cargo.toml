@@ -1,0 +1,22 @@
+[package]
+name = "roci"
+version = "0.1.0"
+description = "Finds out why your PC feels slow"
+edition = "2024"
+publish = false
+
+[lib]
+name = "roci_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7", features = [] }
+
+[dependencies]
+anyhow = "1"
+roci-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2.12", features = ["tray-icon"] }
+tauri-plugin-autostart = "2.7"
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-window-state = "2.5"

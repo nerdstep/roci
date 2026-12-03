@@ -1,10 +1,10 @@
 # ROCI plan
 
-ROCI (Resource Observation & Cause Investigator) is a small Windows tray app that answers "why does my PC feel slow right now?" It records a light history in the background, notices when good settings change or an app gets stuck, and explains a slowdown by comparing it with normal.
+ROCI (Resource Observation & Cause Investigator) is a small Windows tray app that answers "why does my PC feel slow right now?" It shows what's running, notices when good settings change or an app gets stuck, and records in detail only when you're troubleshooting.
 
 The name is also the Rocinante's nickname in *The Expanse*, which makes it a sibling to Tightbeam. It's "ROCI" in text and `roci` in code, and it's said "ROSS-ee".
 
-Status: 3 December 2026. Milestone 0 is under way: `core/` has the first samplers and detectors, and a `probe` program to try them.
+Status: 3 December 2026. The app runs in the tray and has its first screen, Services. Milestone 0 is done apart from a few open checks.
 
 ## Why build it
 
@@ -14,7 +14,7 @@ One investigation in early December turned up five separate problems. Each took 
 | --- | --- | --- |
 | The monitor ran at 60 Hz instead of 144 Hz | Dragging windows felt much better after the change | Settings watchdog |
 | Cursor choppy for seconds at a time | Noticed by eye while the CPU and display were fine. Not yet recorded with raw input | Mouse timing |
-| Wi-Fi on 2.4 GHz, the same band as the mouse receiver | Small skips in mouse reports were 10 to 50 times rarer after moving to 5 GHz. Visible lag wasn't reproduced | Settings watchdog, snapshot |
+| Wi-Fi on 2.4 GHz, the same band as the mouse receiver | Small skips in mouse reports were 10 to 50 times rarer after moving to 5 GHz. Visible lag wasn't reproduced | Settings watchdog, recording |
 | Apps stuck on a full core for hours | Logitech Options+, then iCloud Photos | Stuck app detector |
 | Temporary network ports ran out every day or two | Windows logs that it happened, but not which app did it | Port counts per app |
 
@@ -24,13 +24,13 @@ A sixth need came from everyday work: coding agents start dev servers and tools,
 
 **Version 1** has five features. It never closes anything or changes a setting by itself:
 
-1. **Collector:** samples the system in the background and keeps a local history.
+1. **Services:** lists running dev servers and tools with their port, folder, age and memory, and stops the ones you pick.
 2. **Settings watchdog:** remembers good values (refresh rate, Wi-Fi band) and says when one changes.
 3. **Stuck app detector:** flags an app that holds about a full core for several minutes.
-4. **Services:** lists running dev servers and tools with their port, folder, age and memory, and stops the ones you pick.
-5. **"It's lagging now":** a tray item that saves a detailed snapshot and ranks likely causes.
+4. **Recording, on demand:** start it to troubleshoot, and stop it when you're done. Nothing is recorded otherwise.
+5. **"It's lagging now":** marks the moment in a recording, or starts a short one, then ranks likely causes.
 
-**Later:** a live monitor, a "what changed?" timeline, a button to stop a stuck app, the startup optimizer and a weekly summary.
+**Later:** a live monitor, a "what changed?" timeline, a button to stop a stuck app and the startup optimizer.
 
 **Not planned:**
 
@@ -45,8 +45,8 @@ These start the project's `GLOSSARY.md`.
 
 - **Sample:** one reading from one sampler.
 - **Finding:** a likely cause, with its confidence, evidence and suggested next step.
-- **Slow zone:** a stretch of time when the PC was sluggish, either detected or reported with "It's lagging now". It can have several findings, or none.
-- **Snapshot:** the detailed record saved for a slow zone.
+- **Slow zone:** a stretch of time when the PC was sluggish, either detected in a recording or reported with "It's lagging now". It can have several findings, or none.
+- **Recording:** detailed samples saved between starting and stopping it.
 - **Service:** a running dev server or tool, such as Vite or an MCP server, together with everything it started.
 - **Skip:** a gap where mouse reports went missing during fast movement. The **skip rate** is the share of fast reports followed by one.
 - **Doors and corners:** the diagnostics screen, where slow zones and their findings are shown.
@@ -57,26 +57,43 @@ These start the project's `GLOSSARY.md`.
 
 [Tightbeam](https://github.com/nerdstep/tightbeam) is an earlier Tauri app that this one borrows its setup from. Measured on a development PC, `tightbeam.exe` uses about 8 MB of private memory and its WebView2 processes use about 189 MB. Tightbeam keeps its webview alive while hidden, which is right for chat but not for this.
 
-ROCI is a single Tauri app. The collector, tray and notifications run in Rust. The window is created when opened and **destroyed** when closed, so WebView2 can exit. That means:
+ROCI is a single Tauri app. The checks, tray and notifications run in Rust. The window is created when opened and **destroyed** when closed, so WebView2 exits. That means:
 
 - `tauri.conf.json` defines no window at startup. `show_main` builds it.
 - Closing the window is allowed. The app handles `RunEvent::ExitRequested` so that losing its last window doesn't quit it.
 - UI state worth keeping lives in Rust or SQLite, because the webview starts fresh each time.
 
+It works. Over three rounds of opening and closing a release build with the Services screen:
+
+| | `roci.exe` | WebView2 |
+| --- | --- | --- |
+| Started in the tray | 2 MB | None |
+| Window open | About 6 MB | 6 processes, about 165 MB |
+| Window closed again | About 6 MB | None |
+
+### Watching and recording
+
+These are separate, and only watching is always on:
+
+- **Watching** compares a few current values: the display's refresh rate, the Wi-Fi band, and which apps are using a full core. It keeps only what the next comparison needs, in memory.
+- **Recording** samples everything below, mouse timing included, and saves it. It's off until started from the tray or the window, the tray icon shows that it's on, and it stops by itself after a chosen time.
+
+**The cost of this choice:** "It's lagging now" can't show the minutes before it was pressed unless a recording was running. For a problem that comes and goes, start a recording and leave it on until it happens. Keeping the last few minutes in memory could be an option later, if that proves too limiting.
+
 ### Parts
 
 ```text
-samplers ──> engine ──> SQLite
+samplers ──> engine ──> SQLite (recordings, settings)
                │
                ├──> detectors ──> tray, notifications
                └──> commands and events ──> React UI (while open)
 ```
 
 - **Samplers** read one thing each and return plain data. All Windows calls live here.
-- **The engine** owns the schedule, history and current state. It lives with the samplers and detectors in their own crate, `core/`, which doesn't depend on Tauri, so tests can drive it with a fake clock and made-up samples.
+- **The engine** owns the schedule, recordings and current state. It lives with the samplers and detectors in their own crate, `core/`, which doesn't depend on Tauri, so tests can drive it with a fake clock and made-up samples.
 - **Detectors** are functions from recent samples to findings, so each rule can be tested against recorded data.
 
-### What it samples
+### What a recording samples
 
 | Sampler | How often | Source | Notes |
 | --- | --- | --- | --- |
@@ -140,7 +157,7 @@ Ranking starts as simple hand-written rules. When nothing stands out, it says so
 ### Storage and privacy
 
 - SQLite in the app's data folder, using Tightbeam's WAL and `user_version` migration pattern.
-- Detailed samples are kept for 7 days and per-minute summaries for 90. Snapshots stay until deleted.
+- Nothing is saved unless a recording is on, apart from settings. Recordings stay until deleted.
 - Only the busiest processes are stored for each sample, not all 300 or so.
 - **Mouse:** timing and distance only, never cursor positions or clicks. The keyboard is never read.
 - **Wi-Fi:** no network names or access point addresses.
@@ -151,8 +168,8 @@ Ranking starts as simple hand-written rules. When nothing stands out, it says so
 These are goals to measure at each milestone, not results:
 
 - Under 1% of one core on average with the window closed.
-- Under 40 MB of private memory with the window closed, and no WebView2 processes of its own.
-- Under 200 MB of history on disk.
+- Under 20 MB of private memory with the window closed, and no WebView2 processes of its own.
+- Under 10 MB of disk for an hour of recording.
 - No admin rights for anything in version 1.
 
 ## What we take from Tightbeam
@@ -189,25 +206,27 @@ A console program, `probe`, that prints live readings. No UI and no database.
 - [x] List dev services and stop one, without admin rights.
 - [x] The Wi-Fi band can be read without admin rights.
 - [ ] Check what happens to the Wi-Fi band when Windows location access is off.
-- [ ] A bare Tauri app can destroy its window, stay in the tray and release its WebView2 processes.
+- [x] The app can destroy its window, stay in the tray and release its WebView2 processes.
 
 **Done when** the mouse rule separates a healthy link from a disturbed one, which it does on the first three recordings, and the window check passes.
 
-### 1. Collector
+### 1. Services
 
-- [ ] Project set up from Tightbeam, with checks and CI passing.
-- [ ] All six samplers, the schema, and cleanup of old data.
-- [ ] Tray icon, start at login, and a pause option.
+- [x] Project set up from Tightbeam.
+- [x] Tray icon and start at login.
+- [x] Services screen, with a stop button that asks first.
+- [ ] Servers compiled to their own program.
+- [ ] CI passing.
 
-**Done when** it has run for three days within the footprint targets.
+**Done when** it has been used for a week of normal development and lists everything it should.
 
-### 2. Watchdog, stuck apps, services and snapshots
+### 2. Watching and recording
 
 - [ ] Settings watchdog, with "this is my new normal" when a change was deliberate.
 - [ ] Stuck app detector, with a per-app "ignore".
-- [ ] Services screen, with a stop button that asks first.
-- [ ] "It's lagging now": saves the previous 5 minutes plus 15 seconds of closer sampling, then ranks causes.
-- [ ] The "Doors and corners" screen: recent slow zones, their findings and snapshot details.
+- [ ] Recording: start, stop, a time limit, and the samplers that don't exist yet.
+- [ ] "It's lagging now": marks the moment in a recording, or records for 60 seconds, then ranks causes.
+- [ ] The "Doors and corners" screen: recordings, their slow zones and findings.
 
 **Done when** it catches a refresh rate change, a Wi-Fi band change and a deliberately stuck test program, with no more than one false alarm in a week of normal use.
 
@@ -216,19 +235,18 @@ This is version 1.
 ### 3. Monitor and timeline
 
 - [ ] Compact live view: CPU, memory, disk, GPU and network, with the top app for each.
-- [ ] History charts, with findings marked on them.
-- [ ] "What changed?": driver installs, Windows updates and app installs on the same timeline.
-- [ ] Before and after comparison for a chosen moment.
+- [ ] Charts of a recording, with findings marked on them.
+- [ ] "What changed?": driver installs, Windows updates and app installs, read from Windows' own logs.
+- [ ] Compare two recordings, to see whether a fix helped.
 - [ ] Stop a stuck app from its finding, after confirming.
 - [ ] Commands that list services as JSON and stop one, so agents can clean up after themselves.
 
 ### 4. Optimizer
 
-- [ ] List startup apps with the CPU and memory they were measured using.
+- [ ] List startup apps with the CPU and memory they've used since sign-in.
 - [ ] Turn one off or on, the way Task Manager does. Each change is confirmed, logged and can be undone.
-- [ ] Weekly summary.
 
-This comes last because it needs a few weeks of history, and it's the only part that changes system settings. Startup entries for all users need admin rights, so at first those are shown but can't be changed.
+This comes last because it's the only part that changes system settings. Startup entries for all users need admin rights, so at first those are shown but can't be changed.
 
 ## Risks and open questions
 
@@ -242,6 +260,7 @@ This comes last because it needs a few weeks of history, and it's the only part 
 
 ## Decisions
 
-- **The repo starts private and is meant to go public.** Write docs and commits for strangers from the start. Recordings and snapshots from real PCs stay out of the repo, and test data is made up or scrubbed.
+- **The repo starts private and is meant to go public.** Write docs and commits for strangers from the start. Recordings from real PCs stay out of the repo, and test data is made up or scrubbed.
+- **Recording is on demand.** It's for troubleshooting, so it's never on by default.
 - **Nothing is closed automatically,** in any version. Version 1 only notifies about stuck apps, and stops services when asked.
 - **Still open: the license.** Choose one before the repo goes public.
