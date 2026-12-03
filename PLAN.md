@@ -4,7 +4,7 @@ ROCI (Resource Observation & Cause Investigator) is a small Windows tray app tha
 
 The name is also the Rocinante's nickname in *The Expanse*, which makes it a sibling to Tightbeam. It's "ROCI" in text and `roci` in code, and it's said "ROSS-ee".
 
-Status: 3 December 2026. The app runs in the tray and has its first screen, Services. Milestone 0 is done apart from a few open checks.
+Status: 3 December 2026. The app runs in the tray, lists dev services, and watches the refresh rate and Wi-Fi band. Milestone 0 is done apart from a few open checks.
 
 ## Why build it
 
@@ -83,7 +83,7 @@ These are separate, and only watching is always on:
 ### Parts
 
 ```text
-samplers ──> engine ──> SQLite (recordings, settings)
+samplers ──> engine ──> SQLite (recordings)
                │
                ├──> detectors ──> tray, notifications
                └──> commands and events ──> React UI (while open)
@@ -92,6 +92,17 @@ samplers ──> engine ──> SQLite (recordings, settings)
 - **Samplers** read one thing each and return plain data. All Windows calls live here.
 - **The engine** owns the schedule, recordings and current state. It lives with the samplers and detectors in their own crate, `core/`, which doesn't depend on Tauri, so tests can drive it with a fake clock and made-up samples.
 - **Detectors** are functions from recent samples to findings, so each rule can be tested against recorded data.
+
+### The settings watchdog
+
+It checks every 15 seconds, at a cost of about 0.03% of one core.
+
+- **Normal is the best value seen,** until you choose one with "This is my new normal". A chosen value stays until you change it.
+- **Each resolution has its own normal refresh rate,** so a game that switches both isn't a problem.
+- **It waits a minute before alerting,** then alerts once. It won't alert about that setting again until it's been back to normal for 10 minutes.
+- **The tray icon gets a dot** while something it alerted about is still worse, in case the notification was missed.
+
+**Known limit:** there's one normal Wi-Fi band for all networks, because network names aren't stored. A laptop that moves between networks could get an alert on one that only has 2.4 GHz.
 
 ### What a recording samples
 
@@ -156,7 +167,7 @@ Ranking starts as simple hand-written rules. When nothing stands out, it says so
 
 ### Storage and privacy
 
-- SQLite in the app's data folder, using Tightbeam's WAL and `user_version` migration pattern.
+- Normal settings are in a small JSON file in the app's data folder. Recordings will go in SQLite, using Tightbeam's WAL and `user_version` migration pattern.
 - Nothing is saved unless a recording is on, apart from settings. Recordings stay until deleted.
 - Only the busiest processes are stored for each sample, not all 300 or so.
 - **Mouse:** timing and distance only, never cursor positions or clicks. The keyboard is never read.
@@ -222,7 +233,7 @@ A console program, `probe`, that prints live readings. No UI and no database.
 
 ### 2. Watching and recording
 
-- [ ] Settings watchdog, with "this is my new normal" when a change was deliberate.
+- [x] Settings watchdog, with "this is my new normal" when a change was deliberate.
 - [ ] Stuck app detector, with a per-app "ignore".
 - [ ] Recording: start, stop, a time limit, and the samplers that don't exist yet.
 - [ ] "It's lagging now": marks the moment in a recording, or records for 60 seconds, then ranks causes.

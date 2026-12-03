@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail};
 use roci_core::{
     process,
     samplers::{
-        mouse, ports,
+        self, mouse, ports,
         processes::{self, Id},
         wifi,
     },
@@ -23,6 +23,7 @@ const USAGE: &str = "\
 probe mouse [seconds] [recording.csv]   how often mouse reports go missing
 probe replay <recording.csv>            the same, from a recording
 probe wifi                              the Wi-Fi band and signal
+probe displays                          resolution and refresh rate
 probe ports                             the processes using the most ports
 probe services                          dev servers and tools that are running
 probe stop <process id> [--yes]         stops one of those, and what it started";
@@ -37,6 +38,12 @@ fn main() -> Result<()> {
         ["replay", recording] => replay(recording),
         ["wifi"] => {
             println!("{:?}", wifi::sample()?);
+            Ok(())
+        }
+        ["displays"] => {
+            for d in samplers::display::sample()? {
+                println!("{}: {}x{} at {} Hz", d.name, d.width, d.height, d.hz);
+            }
             Ok(())
         }
         ["ports"] => show_ports(),

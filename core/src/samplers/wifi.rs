@@ -7,6 +7,7 @@ use std::{
 };
 
 use anyhow::{Result, bail};
+use serde::{Deserialize, Serialize};
 use windows_sys::{
     Win32::{
         Foundation::HANDLE,
@@ -20,7 +21,7 @@ use windows_sys::{
     core::GUID,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Band {
     Ghz2_4,
     Ghz5,

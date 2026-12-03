@@ -2,7 +2,11 @@
 
 ROCI (Resource Observation & Cause Investigator) is a small Windows tray app for finding out why your PC feels slow. It's at an early stage.
 
-**What works now:** the Services screen lists running dev servers and tools, such as Vite or an MCP server, with their port, folder, age and memory. You can stop one, along with everything it started.
+**What works now:**
+
+The Services screen lists running dev servers and tools, such as Vite or an MCP server, with their port, folder, age and memory. You can stop one, along with everything it started.
+
+The settings watchdog notices when a display's refresh rate drops or Wi-Fi falls back to 2.4 GHz, and tells you once. It works with the window closed.
 
 **What's next** is in [PLAN.md](PLAN.md), with the reasons and measurements behind it.
 
@@ -17,6 +21,8 @@ bun run tauri build --no-bundle # target/release/roci.exe
 ```
 
 Closing the window leaves ROCI in the tray. Quit from the tray icon's menu.
+
+To run a test copy next to your own, set `ROCI_DATA_DIR` to an empty folder first.
 
 ## Layout
 
@@ -33,4 +39,4 @@ cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test
 
 ## Privacy
 
-Nothing leaves your PC, and nothing is recorded. Command lines can contain secrets, so ROCI reads them only to name a service, then drops them.
+Nothing leaves your PC. The only thing saved is the normal value of each watched setting, in `%APPDATA%\dev.nerdstep.roci`. Command lines can contain secrets, so ROCI reads them only to name a service, then drops them.

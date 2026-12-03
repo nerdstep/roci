@@ -1,8 +1,11 @@
 mod desktop;
 mod services;
+mod watchdog;
+
+use std::path::PathBuf;
 
 use desktop::MINIMIZED_ARG;
-use tauri::RunEvent;
+use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_window_state::StateFlags;
 
@@ -10,16 +13,35 @@ use tauri_plugin_window_state::StateFlags;
 const WINDOW_STATE: StateFlags = StateFlags::all().difference(StateFlags::VISIBLE);
 
 pub fn run() {
-    tauri::Builder::default()
-        // Must be first: a second launch just opens the running app's window.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| desktop::show_main(app)))
-        .plugin(
-            tauri_plugin_window_state::Builder::default().with_state_flags(WINDOW_STATE).build(),
-        )
+    // A folder of its own for a test copy, which can then run next to the real one.
+    let test_folder = std::env::var_os("ROCI_DATA_DIR").map(PathBuf::from);
+    let mut builder = tauri::Builder::default();
+    if test_folder.is_none() {
+        builder = builder
+            // Must be first: a second launch just opens the running app's window.
+            .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| desktop::show_main(app)))
+            .plugin(
+                tauri_plugin_window_state::Builder::default()
+                    .with_state_flags(WINDOW_STATE)
+                    .build(),
+            );
+    }
+    builder
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![MINIMIZED_ARG])))
-        .invoke_handler(tauri::generate_handler![services::list_services, services::stop_service])
-        .setup(|app| {
+        .plugin(tauri_plugin_notification::init())
+        .invoke_handler(tauri::generate_handler![
+            services::list_services,
+            services::stop_service,
+            watchdog::list_settings,
+            watchdog::accept_setting,
+        ])
+        .setup(move |app| {
             desktop::setup_tray(app.handle())?;
+            let folder = match test_folder {
+                Some(folder) => folder,
+                None => app.path().app_data_dir()?,
+            };
+            watchdog::start(app.handle(), &folder)?;
             // Started at login, it stays in the tray.
             if !std::env::args().any(|a| a == MINIMIZED_ARG) {
                 desktop::show_main(app.handle());
