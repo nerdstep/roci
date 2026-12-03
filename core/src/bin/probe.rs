@@ -9,9 +9,9 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use roci_core::{
-    process,
+    busy, process,
     samplers::{
-        self, mouse, ports,
+        self, attention, mouse, ports,
         processes::{self, Id},
         wifi,
     },
@@ -25,6 +25,7 @@ probe replay <recording.csv>            the same, from a recording
 probe wifi                              the Wi-Fi band and signal
 probe displays                          resolution and refresh rate
 probe ports                             the processes using the most ports
+probe busy [seconds]                    the processes using the most CPU
 probe services                          dev servers and tools that are running
 probe stop <process id> [--yes]         stops one of those, and what it started";
 
@@ -47,6 +48,8 @@ fn main() -> Result<()> {
             Ok(())
         }
         ["ports"] => show_ports(),
+        ["busy"] => show_busy(5),
+        ["busy", seconds] => show_busy(number(seconds)?),
         ["services"] => show_services(),
         ["stop", pid] => stop(number(pid)?, false),
         ["stop", pid, "--yes"] => stop(number(pid)?, true),
@@ -133,6 +136,31 @@ fn show_ports() -> Result<()> {
         let name = if *pid == 0 { "(closing)" } else { names.get(pid).map_or("?", |n| n) };
         println!("{pid:>6}  {name:<24}  tcp {:>4}  udp {:>4}", p.tcp, p.udp);
     }
+    Ok(())
+}
+
+fn show_busy(seconds: u64) -> Result<()> {
+    let start = Instant::now();
+    let before: HashMap<Id, i64> =
+        processes::sample()?.into_iter().map(|s| (s.id, s.cpu)).collect();
+    std::thread::sleep(Duration::from_secs(seconds));
+    let running = processes::sample()?;
+    // CPU time is in 100 ns units.
+    let elapsed = start.elapsed().as_nanos() as f64 / 100.0;
+    let mut used: Vec<_> = running
+        .iter()
+        .filter(|s| s.id.pid != 0)
+        .filter_map(|s| Some(((s.cpu - before.get(&s.id)?) as f64 / elapsed, s)))
+        .collect();
+    used.sort_by(|(a, _), (b, _)| b.total_cmp(a));
+    for (cores, s) in used.iter().take(12) {
+        let app = busy::identify(s);
+        println!("{:>6}  {cores:>5.2} cores  {:<32}  {}", s.id.pid, app.key, app.title);
+    }
+    let now = attention::sample();
+    let front = running.iter().find(|s| Some(s.id.pid) == now.front);
+    let front = front.map_or("nothing", |s| &s.name);
+    println!("In front: {front}. Last input {} s ago.", now.idle_ms / 1000);
     Ok(())
 }
 

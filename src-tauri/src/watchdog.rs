@@ -2,24 +2,24 @@
 //! a setting gets worse.
 
 use std::{
-    fs,
     path::{Path, PathBuf},
     sync::Mutex,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
-use anyhow::{Context, Result};
 use roci_core::{
     samplers::{display, wifi},
     watchdog::{self, Alert, Value, Watchdog},
 };
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 use tauri_plugin_notification::NotificationExt;
 
-use crate::desktop;
+use crate::{
+    desktop::{self, Attention},
+    store,
+};
 
-const CHECK_EVERY: Duration = Duration::from_secs(15);
 const FILE: &str = "normal-settings.json";
 
 pub struct Watch {
@@ -38,31 +38,15 @@ pub struct SettingInfo {
     worse: bool,
 }
 
-/// Starts checking, with the normal values saved in `folder`.
-pub fn start(app: &AppHandle, folder: &Path) -> Result<()> {
-    fs::create_dir_all(folder)?;
-    let file = folder.join(FILE);
-    let normals = match fs::read(&file) {
-        Ok(saved) => serde_json::from_slice(&saved).unwrap_or_else(|e| {
-            eprintln!("{FILE} can't be read, so ROCI learns the normal settings again: {e}");
-            Default::default()
-        }),
-        Err(_) => Default::default(), // the first run
-    };
-    let dog = Mutex::new(Watchdog::new(normals));
-    app.manage(Watch { dog, file, started: Instant::now() });
-    let app = app.clone();
-    std::thread::Builder::new().name("watchdog".into()).spawn(move || {
-        loop {
-            app.state::<Watch>().check(&app);
-            std::thread::sleep(CHECK_EVERY);
-        }
-    })?;
-    Ok(())
-}
-
 impl Watch {
-    fn check(&self, app: &AppHandle) {
+    /// With the normal values saved in `folder`.
+    pub fn new(folder: &Path) -> Self {
+        let file = folder.join(FILE);
+        let dog = Mutex::new(Watchdog::new(store::load(&file)));
+        Self { dog, file, started: Instant::now() }
+    }
+
+    pub fn check(&self, app: &AppHandle) {
         // Either can fail for a while, such as when signed out. Then there's nothing to say.
         let displays = display::sample().unwrap_or_default();
         let wifi = wifi::sample().ok().flatten();
@@ -81,21 +65,14 @@ impl Watch {
         let before = dog.normals().clone();
         let result = change(&mut dog);
         if *dog.normals() != before
-            && let Err(e) = self.save(&dog)
+            && let Err(e) = store::save(&self.file, dog.normals())
         {
             eprintln!("saving the normal settings failed: {e:#}");
         }
         let alerting = dog.alerting();
         drop(dog);
-        desktop::show_alerting(app, alerting);
+        desktop::show_alerting(app, Attention::Setting, alerting);
         result
-    }
-
-    fn save(&self, dog: &Watchdog) -> Result<()> {
-        // Through a second file, so a crash can't leave half of one.
-        let new = self.file.with_extension("new");
-        fs::write(&new, serde_json::to_vec_pretty(dog.normals())?)?;
-        fs::rename(&new, &self.file).context("replacing the old file")
     }
 }
 

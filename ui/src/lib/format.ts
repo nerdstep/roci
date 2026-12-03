@@ -17,3 +17,9 @@ export function shortPath(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean)
   return parts.length > 2 ? `…\\${parts.slice(-2).join('\\')}` : path
 }
+
+/** CPU use, such as `1 core` or `2.5 cores`. */
+export function formatCores(cores: number): string {
+  const rounded = Math.round(cores * 10) / 10
+  return rounded === 1 ? '1 core' : `${rounded} cores`
+}

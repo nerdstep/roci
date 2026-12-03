@@ -4,7 +4,7 @@ ROCI (Resource Observation & Cause Investigator) is a small Windows tray app tha
 
 The name is also the Rocinante's nickname in *The Expanse*, which makes it a sibling to Tightbeam. It's "ROCI" in text and `roci` in code, and it's said "ROSS-ee".
 
-Status: 3 December 2026. The app runs in the tray, lists dev services, and watches the refresh rate and Wi-Fi band. Milestone 0 is done apart from a few open checks.
+Status: 3 December 2026. The app runs in the tray, lists dev services, watches the refresh rate and Wi-Fi band, and notices stuck apps. Milestone 0 is done apart from a few open checks.
 
 ## Why build it
 
@@ -26,7 +26,7 @@ A sixth need came from everyday work: coding agents start dev servers and tools,
 
 1. **Services:** lists running dev servers and tools with their port, folder, age and memory, and stops the ones you pick.
 2. **Settings watchdog:** remembers good values (refresh rate, Wi-Fi band) and says when one changes.
-3. **Stuck app detector:** flags an app that holds about a full core for several minutes.
+3. **Stuck app detector:** flags an app that uses a full core for 10 minutes when you didn't give it that work.
 4. **Recording, on demand:** start it to troubleshoot, and stop it when you're done. Nothing is recorded otherwise.
 5. **"It's lagging now":** marks the moment in a recording, or starts a short one, then ranks likely causes.
 
@@ -47,6 +47,7 @@ These start the project's `GLOSSARY.md`.
 - **Finding:** a likely cause, with its confidence, evidence and suggested next step.
 - **Slow zone:** a stretch of time when the PC was sluggish, either detected in a recording or reported with "It's lagging now". It can have several findings, or none.
 - **Recording:** detailed samples saved between starting and stopping it.
+- **Busy stretch:** the time an app keeps about a full core busy, short dips included.
 - **Service:** a running dev server or tool, such as Vite or an MCP server, together with everything it started.
 - **Skip:** a gap where mouse reports went missing during fast movement. The **skip rate** is the share of fast reports followed by one.
 - **Doors and corners:** the diagnostics screen, where slow zones and their findings are shown.
@@ -103,6 +104,28 @@ It checks every 15 seconds, at a cost of about 0.03% of one core.
 - **The tray icon gets a dot** while something it alerted about is still worse, in case the notification was missed.
 
 **Known limit:** there's one normal Wi-Fi band for all networks, because network names aren't stored. A laptop that moves between networks could get an alert on one that only has 2.4 GHz.
+
+### The stuck app detector
+
+It checks along with the settings watchdog. Together they cost about 0.04% of one core and 5 MB with the window closed.
+
+Being busy isn't a problem by itself: games, builds and video exports are supposed to be. So what counts is whether you gave the app that work.
+
+- **An app is probably stuck** when one of its processes has used a full core (80% or more) for 10 minutes without a break, and the app hasn't been in front since it got busy, or in the minute before.
+- **A busy stretch survives dips.** It ends when the app stays under 40% of a core for a minute. Otherwise a game that slows down in the background would look newly busy when it speeds up again.
+- **Alerts wait until you're there,** meaning the mouse or keyboard was used in the last 30 seconds. If the app has calmed down by then, there's no alert.
+- **One alert per app,** until it's been out of trouble for an hour. The tray icon has a dot in the meantime.
+- **"Ignore" goes by program,** or by script for runtimes such as Node, so ignoring one script doesn't ignore them all.
+- **Time asleep** doesn't count.
+
+**Busy now** in the window lists everything that's been busy for a minute, including what the rule lets pass.
+
+**Known limits:**
+
+- An app that gets stuck while you're using it, such as a browser tab, is listed but never alerted about.
+- A long script or scheduled job has no window, so it gets an alert the first time. That's what "ignore" is for.
+- A game that goes quiet in the background for over a minute, then gets busy again by itself, gets an alert.
+- ROCI only knows what was in front since it started.
 
 ### What a recording samples
 
@@ -167,12 +190,12 @@ Ranking starts as simple hand-written rules. When nothing stands out, it says so
 
 ### Storage and privacy
 
-- Normal settings are in a small JSON file in the app's data folder. Recordings will go in SQLite, using Tightbeam's WAL and `user_version` migration pattern.
+- Normal settings and ignored apps are in small JSON files in the app's data folder. Recordings will go in SQLite, using Tightbeam's WAL and `user_version` migration pattern.
 - Nothing is saved unless a recording is on, apart from settings. Recordings stay until deleted.
 - Only the busiest processes are stored for each sample, not all 300 or so.
 - **Mouse:** timing and distance only, never cursor positions or clicks. The keyboard is never read.
 - **Wi-Fi:** no network names or access point addresses.
-- **Processes:** names and paths, and for services the working folder. Command lines can contain secrets, so they're read only to name a service, then dropped.
+- **Processes:** names and paths, and for services the working folder. Command lines can contain secrets, so they're read only to name a service or script, then dropped. The name of an ignored script is saved.
 
 ### Footprint targets
 
@@ -196,7 +219,7 @@ Copy the code rather than sharing a library. The overlap is mostly setup, and th
 | `lib.rs`: `run()`, plugins, test mode | Adapt: new window lifecycle, and `ROCI_DATA_DIR` for test mode |
 | `desktop.rs`: tray, notification throttle, icon dot | Adapt: the dot means "new finding" |
 | `db.rs`: opening, migrations, settings table | Adapt the first part and leave the message log |
-| `idle.rs`: `idle_for()` | Copy the Windows half, to tell "in use" from "left alone" |
+| `idle.rs`: `idle_for()` | Done, in `samplers/attention.rs` |
 | `.github/workflows/ci.yml` | Adapt: Windows only for Rust |
 | `updates.rs`, `UpdateBar.tsx`, `release.yml`, `release.ps1` | Later, if it's shared with anyone. It needs its own signing key |
 | `chat.rs`, `entry.rs`, `net.rs`, `files.rs`, iroh, the Mac scripts | Leave |
@@ -234,7 +257,7 @@ A console program, `probe`, that prints live readings. No UI and no database.
 ### 2. Watching and recording
 
 - [x] Settings watchdog, with "this is my new normal" when a change was deliberate.
-- [ ] Stuck app detector, with a per-app "ignore".
+- [x] Stuck app detector, with a per-app "ignore".
 - [ ] Recording: start, stop, a time limit, and the samplers that don't exist yet.
 - [ ] "It's lagging now": marks the moment in a recording, or records for 60 seconds, then ranks causes.
 - [ ] The "Doors and corners" screen: recordings, their slow zones and findings.

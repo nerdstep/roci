@@ -28,7 +28,7 @@ pub struct Service {
     pub private_bytes: u64,
 }
 
-fn is_tool(name: &str) -> bool {
+pub fn is_tool(name: &str) -> bool {
     TOOLS.contains(&name) || name.starts_with("python3")
 }
 

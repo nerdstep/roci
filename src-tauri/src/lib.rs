@@ -1,13 +1,20 @@
+mod busy;
 mod desktop;
 mod services;
+mod store;
 mod watchdog;
 
-use std::path::PathBuf;
+use std::{fs, path::PathBuf, time::Duration};
 
+use busy::BusyApps;
 use desktop::MINIMIZED_ARG;
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_window_state::StateFlags;
+use watchdog::Watch;
+
+/// How often to look at the settings and for busy apps.
+const CHECK_EVERY: Duration = Duration::from_secs(15);
 
 /// What window-state remembers. Not visibility: the window only exists while it's open.
 const WINDOW_STATE: StateFlags = StateFlags::all().difference(StateFlags::VISIBLE);
@@ -30,6 +37,9 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![MINIMIZED_ARG])))
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
+            busy::list_busy,
+            busy::ignore_app,
+            busy::stop_ignoring_app,
             services::list_services,
             services::stop_service,
             watchdog::list_settings,
@@ -41,7 +51,17 @@ pub fn run() {
                 Some(folder) => folder,
                 None => app.path().app_data_dir()?,
             };
-            watchdog::start(app.handle(), &folder)?;
+            fs::create_dir_all(&folder)?;
+            app.manage(Watch::new(&folder));
+            app.manage(BusyApps::new(&folder));
+            let handle = app.handle().clone();
+            std::thread::Builder::new().name("watching".into()).spawn(move || {
+                loop {
+                    handle.state::<Watch>().check(&handle);
+                    handle.state::<BusyApps>().check(&handle);
+                    std::thread::sleep(CHECK_EVERY);
+                }
+            })?;
             // Started at login, it stays in the tray.
             if !std::env::args().any(|a| a == MINIMIZED_ARG) {
                 desktop::show_main(app.handle());

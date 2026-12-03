@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { formatAge, formatMemory, shortPath } from './format'
+import { formatAge, formatCores, formatMemory, shortPath } from './format'
 
 test('ages', () => {
   const minute = 60_000
@@ -18,4 +18,9 @@ test('memory', () => {
 test('paths', () => {
   expect(shortPath('C:\\work\\apps\\shop\\')).toBe('…\\apps\\shop')
   expect(shortPath('C:\\shop')).toBe('C:\\shop')
+})
+
+test('cores', () => {
+  expect(formatCores(0.97)).toBe('1 core')
+  expect(formatCores(2.54)).toBe('2.5 cores')
 })

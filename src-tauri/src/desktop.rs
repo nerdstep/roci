@@ -1,6 +1,6 @@
 //! The tray icon, and the window it opens.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use tauri::{
     AppHandle, Manager, WebviewUrl, WebviewWindowBuilder,
@@ -91,18 +91,36 @@ fn toggle_login(app: &AppHandle, item: &CheckMenuItem<tauri::Wry>) {
     let _ = item.set_checked(autolaunch.is_enabled().unwrap_or(false));
 }
 
-/// Puts a dot on the tray icon while a setting needs attention, for anyone who missed the
+/// What the dot on the tray icon can be about.
+#[derive(Clone, Copy)]
+pub enum Attention {
+    Setting = 1,
+    App = 2,
+}
+
+/// Puts a dot on the tray icon while something needs attention, for anyone who missed the
 /// notification.
-pub fn show_alerting(app: &AppHandle, alerting: bool) {
-    static SHOWN: AtomicBool = AtomicBool::new(false);
+pub fn show_alerting(app: &AppHandle, about: Attention, alerting: bool) {
+    static SHOWN: AtomicU8 = AtomicU8::new(0);
     let (Some(tray), Some(icon)) = (app.tray_by_id(TRAY), app.default_window_icon()) else {
         return;
     };
-    if SHOWN.swap(alerting, Ordering::Relaxed) == alerting {
+    let bit = about as u8;
+    let before = match alerting {
+        true => SHOWN.fetch_or(bit, Ordering::Relaxed),
+        false => SHOWN.fetch_and(!bit, Ordering::Relaxed),
+    };
+    let now = if alerting { before | bit } else { before & !bit };
+    if now == before {
         return;
     }
-    let _ = tray.set_icon(Some(if alerting { with_dot(icon) } else { icon.clone() }));
-    let tooltip = if alerting { "ROCI: a setting has changed" } else { "ROCI" };
+    let _ = tray.set_icon(Some(if now == 0 { icon.clone() } else { with_dot(icon) }));
+    let tooltip = match now {
+        0 => "ROCI",
+        1 => "ROCI: a setting has changed",
+        2 => "ROCI: an app may be stuck",
+        _ => "ROCI: a setting has changed, and an app may be stuck",
+    };
     let _ = tray.set_tooltip(Some(tooltip));
 }
 

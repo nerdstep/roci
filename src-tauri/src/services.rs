@@ -30,7 +30,7 @@ pub struct ServiceInfo {
     descendants: usize,
 }
 
-fn key(id: Id) -> String {
+pub fn key(id: Id) -> String {
     format!("{}-{}", id.pid, id.created)
 }
 
