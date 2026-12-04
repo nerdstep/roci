@@ -2,14 +2,19 @@ import { getVersion } from '@tauri-apps/api/app'
 import { Settings } from 'lucide-react'
 import { useState } from 'react'
 
-import { api } from '@/api'
+import { api, type Corner } from '@/api'
 import { Hint } from '@/components/Hint'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
@@ -19,6 +24,14 @@ const CHECK_LABEL = {
   current: 'Up to date',
   ready: 'Update ready',
 }
+
+const OVERLAY: { value: Corner | 'off'; label: string }[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'top_left', label: 'Top left' },
+  { value: 'top_right', label: 'Top right' },
+  { value: 'bottom_left', label: 'Bottom left' },
+  { value: 'bottom_right', label: 'Bottom right' },
+]
 
 /** ROCI's own settings. */
 export function SettingsMenu({
@@ -35,6 +48,7 @@ export function SettingsMenu({
 }) {
   const [startsAtLogin, setStartsAtLogin] = useState<boolean | null>(null)
   const [autoUpdates, setAutoUpdates] = useState<boolean | null>(null)
+  const [overlay, setOverlay] = useState<Corner | 'off'>('off')
   const [check, setCheck] = useState<keyof typeof CHECK_LABEL>('idle')
   const [version, setVersion] = useState('')
 
@@ -43,6 +57,7 @@ export function SettingsMenu({
     setCheck('idle')
     setStartsAtLogin(await api.startsAtLogin())
     setAutoUpdates((await api.getUpdates()).auto)
+    setOverlay((await api.getOverlay()) ?? 'off')
     setVersion(await getVersion())
   }
 
@@ -59,7 +74,10 @@ export function SettingsMenu({
 
   return (
     <DropdownMenu onOpenChange={(open) => open && void run(load)}>
-      <Hint title="Settings" about="Start at login, updates, and quitting ROCI.">
+      <Hint
+        title="Settings"
+        about="Start at login, a small overlay on your desktop, updates, and quitting ROCI."
+      >
         <DropdownMenuTrigger className={className}>
           <Settings className="size-5 shrink-0" />
           <span className="sr-only wide:not-sr-only">Settings</span>
@@ -75,6 +93,26 @@ export function SettingsMenu({
         >
           Start at login
         </DropdownMenuCheckboxItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>Desktop overlay</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-40">
+            <DropdownMenuRadioGroup
+              value={overlay}
+              onValueChange={(value: Corner | 'off') =>
+                void run(async () => {
+                  await api.setOverlay(value === 'off' ? null : value)
+                  setOverlay(value)
+                })
+              }
+            >
+              {OVERLAY.map((o) => (
+                <DropdownMenuRadioItem key={o.value} value={o.value}>
+                  {o.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         {autoUpdates !== null && (
           <>
             <DropdownMenuCheckboxItem

@@ -205,7 +205,13 @@ export interface Updates {
   ready: string | null
 }
 
+/** Where the panel on the desktop is. */
+export type Corner = 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right'
+
 export const api = {
+  /** Null while it's off. */
+  getOverlay: () => invoke<Corner | null>('get_overlay'),
+  setOverlay: (corner: Corner | null) => invoke<void>('set_overlay', { corner }),
   getUpdates: () => invoke<Updates>('get_updates'),
   setAutoUpdates: (on: boolean) => invoke<void>('set_auto_updates', { on }),
   /** Returns the version that's ready to install, if there's one. */

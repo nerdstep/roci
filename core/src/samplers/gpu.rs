@@ -6,10 +6,11 @@ use std::{collections::HashMap, ffi::c_void, mem::size_of};
 use anyhow::Result;
 use windows_sys::{
     Wdk::Graphics::Direct3D::{
-        D3DKMT_CLOSEADAPTER, D3DKMT_NODE_PERFDATA, D3DKMT_OPENADAPTERFROMLUID,
-        D3DKMT_QUERYADAPTERINFO, D3DKMT_SEGMENTSIZEINFO, D3DKMTCloseAdapter,
-        D3DKMTOpenAdapterFromLuid, D3DKMTQueryAdapterInfo, KMTQAITYPE_GETSEGMENTSIZE,
-        KMTQAITYPE_NODEPERFDATA, KMTQUERYADAPTERINFOTYPE,
+        D3DKMT_ADAPTER_PERFDATA, D3DKMT_CLOSEADAPTER, D3DKMT_NODE_PERFDATA,
+        D3DKMT_OPENADAPTERFROMLUID, D3DKMT_QUERYADAPTERINFO, D3DKMT_SEGMENTSIZEINFO,
+        D3DKMTCloseAdapter, D3DKMTOpenAdapterFromLuid, D3DKMTQueryAdapterInfo,
+        KMTQAITYPE_ADAPTERPERFDATA, KMTQAITYPE_GETSEGMENTSIZE, KMTQAITYPE_NODEPERFDATA,
+        KMTQUERYADAPTERINFOTYPE,
     },
     Win32::Foundation::LUID,
 };
@@ -25,6 +26,8 @@ pub struct GpuUse {
     pub memory_total: u64,
     /// How fast it runs, in MHz, if its driver says.
     pub mhz: Option<u32>,
+    /// If its driver says.
+    pub celsius: Option<f32>,
     /// Each process's share of the part it uses most, by process ID.
     pub processes: HashMap<u32, f32>,
 }
@@ -70,6 +73,7 @@ impl Gpu {
             result.memory_used = memory[&main] as u64;
             result.memory_total = self.sizes[&main];
             result.mhz = clock(main);
+            result.celsius = temperature(main);
         }
         Ok(result)
     }
@@ -122,6 +126,14 @@ fn clock(card: Adapter) -> Option<u32> {
     unsafe { ask(card, KMTQAITYPE_NODEPERFDATA, &mut engine) }?;
     // Older drivers say 0.
     Some((engine.Frequency / 1_000_000) as u32).filter(|&mhz| mhz > 0)
+}
+
+fn temperature(card: Adapter) -> Option<f32> {
+    let mut state = D3DKMT_ADAPTER_PERFDATA::default();
+    // SAFETY: this query fills in a D3DKMT_ADAPTER_PERFDATA.
+    unsafe { ask(card, KMTQAITYPE_ADAPTERPERFDATA, &mut state) }?;
+    // In tenths of a degree. Some drivers say 0.
+    Some(state.Temperature as f32 / 10.0).filter(|&celsius| celsius > 0.0)
 }
 
 /// Asks the card's driver something.

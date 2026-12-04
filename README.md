@@ -6,6 +6,8 @@ Windows can tell you what's busy right now. ROCI also notices the things that ar
 
 It's young, and has only been used on a few PCs so far.
 
+<img src="docs/screenshot.png" width="760" alt="ROCI's Monitor page: gauges for the CPU, GPU, memory, disk and network, and a table of the busiest apps">
+
 ## Install
 
 You need Windows 10 or 11 (64-bit). Download the installer from the [latest release](https://github.com/nerdstep/roci/releases/latest) and run it. It doesn't need admin rights.
@@ -26,7 +28,10 @@ Closing the window leaves ROCI in the tray. Settings, at the bottom left of the 
   - the Windows drive is nearly full, or an app uses up the network ports
   - a drive reports a problem (NVMe drives only)
   - an app you aren't using keeps a CPU core busy for 10 minutes
+- **Desktop overlay** shows the load of the CPU, GPU and memory in a corner of your desktop, behind your windows. It's off until you turn it on in Settings.
 - **Get help** makes a report to send to someone who helps with your PC, or to their AI assistant. It's one HTML file on your desktop, which you can read first.
+
+<img src="docs/overlay.png" width="420" alt="The desktop overlay: a small see-through panel with the load of the CPU, GPU, memory and video memory">
 
 ROCI never closes an app or changes a Windows setting by itself.
 

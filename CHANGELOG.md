@@ -4,6 +4,7 @@ Changes that people using ROCI will notice. Add a line under **Unreleased** as t
 
 ## Unreleased
 
+- **Desktop overlay:** a small panel on your desktop, behind your windows, with the load of the CPU, GPU and memory. Turn it on in Settings, and choose its corner. It only measures while you can see it.
 - Pointing at something in the sidebar now says what it's for. That helps most when the window is narrow and only shows icons.
 
 ## 0.1.0 (2026-12-03)

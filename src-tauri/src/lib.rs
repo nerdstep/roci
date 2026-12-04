@@ -5,6 +5,7 @@ mod disks;
 mod limits;
 mod monitor;
 mod notify;
+mod overlay;
 mod recordings;
 mod report;
 mod services;
@@ -21,6 +22,7 @@ use disks::Drives;
 use limits::RunningLow;
 use monitor::Monitor;
 use notify::Alerts;
+use overlay::DesktopOverlay;
 use recordings::Recordings;
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
@@ -63,6 +65,8 @@ pub fn run() {
             desktop::set_starts_at_login,
             desktop::quit,
             monitor::read_monitor,
+            overlay::get_overlay,
+            overlay::set_overlay,
             recordings::list_recordings,
             recordings::start_recording,
             recordings::stop_recording,
@@ -104,6 +108,7 @@ pub fn run() {
             app.manage(Monitor::default());
             app.manage(report::Latest::default());
             app.manage(Updates::new(&folder));
+            app.manage(DesktopOverlay::new(&folder));
             desktop::setup_tray(app.handle())?;
             let handle = app.handle().clone();
             std::thread::Builder::new().name("watching".into()).spawn(move || {

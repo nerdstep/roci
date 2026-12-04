@@ -30,4 +30,4 @@ ROCI is a Windows tray app that helps find out why a PC feels slow: a Rust libra
 
 ## Public repo
 
-Everything committed is public. Recordings and reports from real PCs stay out of it, and test data is made up. Machine-specific notes go in gitignored `*.local.md` files. Secrets, such as the updater's signing key, go in GitHub repository secrets.
+Everything committed is public. Recordings, reports and screenshots from real PCs stay out of it, and test data is made up. Machine-specific notes go in gitignored `*.local.md` files. Secrets, such as the updater's signing key, go in GitHub repository secrets.

@@ -96,7 +96,7 @@ samplers ──> engine ──> files (recordings)
 
 ### The window
 
-A sidebar with seven pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at. Settings, above the button, is a small menu for ROCI itself: start at login and quit, the same as in the tray menu.
+A sidebar with seven pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at. Settings, above the button, is a small menu for ROCI itself: start at login, the overlay, updates and quit.
 
 - **Monitor:** what the PC is doing now, with the last minute of it, and the top apps.
 - **Doors and corners:** recordings and their findings.
@@ -111,6 +111,21 @@ The Monitor page measures once a second, only while the window is open, with the
 **Network use per app** comes from the byte counts that Windows keeps to estimate energy use (`NtQueryInformationProcess`, class 76). They aren't documented, don't include traffic within the PC, and can only be read for programs running as the same user. When at least a fifth of the traffic is from programs that can't be read, such as backup services, the table shows it as "System programs" while sorted by network. Reading those too would take admin rights.
 
 Temperatures and fans aren't shown. The CPU's temperature and the case fans take a driver with admin rights, and polling those sensors can itself cause stutter. The GPU's temperature and fan are easy to read (`D3DKMTQueryAdapterInfo`), if they're wanted later.
+
+### The overlay
+
+A small panel on the desktop, behind all windows, for people who like to see a few numbers at a glance. It's off until turned on in Settings.
+
+It's the only part that's always there, so it has its own limit: under 0.5% of one core while it can be seen. Measured by CPU cycles, it adds about 0.1% and 6 MB, at one update every 2 seconds, and nothing while it's covered.
+
+- **Nothing is measured while it's covered.** It looks at what's on top in five places, after Windows says that another window came to the front and otherwise every 2 seconds.
+- **Windows draws it directly,** with GDI for the shapes of the letters. A web page would cost well over 100 MB.
+- **It stays right above the desktop.** "Show desktop" raises the desktop above all windows rather than hiding them, so staying at the back isn't enough.
+- **Clicks go through it.**
+
+**What it shows:** the load and clock of the CPU and GPU, the GPU's temperature, memory and video memory. Not the CPU's temperature or power: those take a driver with admin rights.
+
+**Tried and dropped:** Windows' totals per GPU engine (`D3DKMTQueryStatistics`), as a cheaper source than the per-process counters. They agreed, but took 4 to 14 ms instead of 1 to 2 ms, probably because the driver is asked about each engine.
 
 ### What changed
 

@@ -11,6 +11,7 @@ pub mod disks;
 pub mod findings;
 pub mod limits;
 pub mod meter;
+pub mod overlay;
 pub mod process;
 pub mod recorder;
 pub mod recording;

@@ -158,7 +158,7 @@ impl Meter {
     }
 }
 
-fn cpu(last: &[Core], now: &[Core]) -> Cpu {
+pub fn cpu(last: &[Core], now: &[Core]) -> Cpu {
     let (mut busy, mut total) = (0, 0);
     let mut cpu = Cpu::default();
     for (last, now) in last.iter().zip(now) {

@@ -17,10 +17,11 @@ use windows_sys::{
         System::{
             Diagnostics::Debug::ReadProcessMemory,
             Threading::{
-                GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+                GetCurrentProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
                 PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, PROCESS_VM_READ,
                 QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
             },
+            WindowsProgramming::QueryProcessCycleTime,
         },
         UI::Shell::SHLoadIndirectString,
     },
@@ -139,6 +140,15 @@ pub fn network_bytes(id: Id) -> Option<u64> {
         )
     };
     (status >= 0).then_some(values[NETWORK_BYTES])
+}
+
+/// CPU cycles that this process has used. CPU time is only counted in steps, which is too
+/// coarse for something that runs for a few milliseconds.
+pub fn own_cycles() -> u64 {
+    let mut cycles = 0;
+    // SAFETY: this process's own pseudo-handle, and a valid out-pointer.
+    unsafe { QueryProcessCycleTime(GetCurrentProcess(), &mut cycles) };
+    cycles
 }
 
 /// What the program calls itself, such as `iCloud Photos`. Task Manager shows the same.

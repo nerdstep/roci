@@ -11,6 +11,7 @@ use anyhow::{Context, Result, bail};
 use roci_core::{
     busy, changes, findings,
     meter::Meter,
+    overlay::{Corner, Overlay},
     process,
     recorder::{self, Command, Recorder},
     recording::{self, Writer},
@@ -34,6 +35,7 @@ probe ports                             the processes using the most ports
 probe hardware                          memory speed, network cables and power mode
 probe busy [seconds]                    the processes using the most CPU
 probe now [seconds]                     what the PC is doing, and how long it takes to see
+probe overlay [seconds]                 shows the overlay, and says what it costs
 probe record <seconds> <recording.jsonl> what makes the PC slow: pretends it's lagging
 probe findings <recording.jsonl>        the same, from a recording
 probe changes [days]                    what was installed or went wrong lately
@@ -75,6 +77,8 @@ fn main() -> Result<()> {
         ["busy", seconds] => show_busy(number(seconds)?),
         ["now"] => show_now(3),
         ["now", seconds] => show_now(number(seconds)?),
+        ["overlay"] => show_overlay(15),
+        ["overlay", seconds] => show_overlay(number(seconds)?),
         ["record", seconds, file] => record(number(seconds)?, file),
         ["findings", file] => show_findings(file),
         ["changes"] => show_changes(30),
@@ -217,6 +221,24 @@ fn show_now(seconds: u64) -> Result<()> {
             println!("  gpu {:.3}", gpu.load);
         }
     }
+    Ok(())
+}
+
+fn show_overlay(seconds: u64) -> Result<()> {
+    // How many cycles a core has in a second, from keeping one busy.
+    let (start, before) = (Instant::now(), process::own_cycles());
+    while start.elapsed() < Duration::from_millis(200) {}
+    let per_second = (process::own_cycles() - before) as f64 / start.elapsed().as_secs_f64();
+
+    let overlay = Overlay::start(Corner::TopRight)?;
+    std::thread::sleep(Duration::from_secs(3));
+    let before = process::own_cycles();
+    std::thread::sleep(Duration::from_secs(seconds));
+    let used = (process::own_cycles() - before) as f64 / per_second / seconds as f64;
+    let me = processes::sample()?.into_iter().find(|s| s.id.pid == std::process::id());
+    let mb = me.map_or(0.0, |s| s.private_bytes as f64 / f64::from(1 << 20));
+    println!("{:.3}% of one core, {mb:.1} MB", used * 100.0);
+    drop(overlay);
     Ok(())
 }
 
