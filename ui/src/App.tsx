@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api } from './api'
 import { Busy } from './components/Busy'
 import { Changes } from './components/Changes'
+import { Help } from './components/Help'
 import { Monitor } from './components/Monitor'
 import { Problem } from './components/Problem'
 import { Recordings } from './components/Recordings'
@@ -20,6 +21,7 @@ const TITLES: Record<Page, string> = {
   startup: 'Startup',
   services: 'Services',
   watchdog: 'Watchdog',
+  help: 'Get help',
 }
 
 export function App() {
@@ -95,6 +97,7 @@ export function App() {
           {page === 'recordings' && <Recordings poll={recordings} run={record} />}
           {page === 'changes' && <Changes />}
           {page === 'startup' && <Startup />}
+          {page === 'help' && <Help />}
           {page === 'services' && <Services />}
           {page === 'watchdog' && <Watchdog settings={settings} drives={drives} limits={limits} />}
         </div>

@@ -191,7 +191,20 @@ export interface Change {
   detail: string | null
 }
 
+export interface Report {
+  /** The file's name. */
+  name: string
+  /** Where it was saved, such as `Desktop`. */
+  folder: string
+}
+
 export const api = {
+  /** Makes a report and opens it. Takes about 15 seconds. */
+  createReport: (problem: string) => invoke<Report>('create_report', { problem }),
+  /** Opens the latest one in the browser. */
+  openReport: () => invoke<void>('open_report'),
+  /** Shows its file in its folder. */
+  showReport: () => invoke<void>('show_report'),
   /** The last 30 days, the newest first. */
   listChanges: () => invoke<Change[]>('list_changes'),
   startsAtLogin: () => invoke<boolean>('starts_at_login'),

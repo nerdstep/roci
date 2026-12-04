@@ -6,6 +6,7 @@ mod limits;
 mod monitor;
 mod notify;
 mod recordings;
+mod report;
 mod services;
 mod startup;
 mod store;
@@ -64,6 +65,9 @@ pub fn run() {
             recordings::stop_recording,
             recordings::lagging_now,
             recordings::delete_recording,
+            report::create_report,
+            report::open_report,
+            report::show_report,
             services::list_services,
             services::stop_service,
             startup::list_startup,
@@ -90,6 +94,7 @@ pub fn run() {
             app.manage(RunningLow::new(&folder));
             app.manage(Recordings::new(&folder)?);
             app.manage(Monitor::default());
+            app.manage(report::Latest::default());
             desktop::setup_tray(app.handle())?;
             let handle = app.handle().clone();
             std::thread::Builder::new().name("watching".into()).spawn(move || {

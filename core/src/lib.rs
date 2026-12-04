@@ -14,6 +14,7 @@ pub mod meter;
 pub mod process;
 pub mod recorder;
 pub mod recording;
+pub mod report;
 pub mod samplers;
 pub mod services;
 pub mod skips;

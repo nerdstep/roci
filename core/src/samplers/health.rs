@@ -13,6 +13,8 @@ pub struct Drive {
     pub id: String,
     /// Such as `WD_BLACK SN850X 2000GB`.
     pub name: String,
+    /// It's a hard disk, not an SSD. `None` if the drive doesn't say.
+    pub spins: Option<bool>,
     /// `None` for a drive that doesn't have one to read.
     pub report: Option<Report>,
 }
@@ -56,7 +58,14 @@ fn drive(disk: &Disk) -> Option<Drive> {
     };
     let name = text(16).unwrap_or_else(|| "Drive".into());
     let id = format!("{name} {:016x}", fingerprint(&text(24).unwrap_or_default()));
-    Some(Drive { id, name, report: report(disk) })
+    Some(Drive { id, name, spins: spins(disk), report: report(disk) })
+}
+
+/// Moving a head to the data takes time, and only hard disks have one.
+fn spins(disk: &Disk) -> Option<bool> {
+    const SEEK_PENALTY_PROPERTY: u32 = 7;
+    // The version and the size, then the answer.
+    query(disk, &[SEEK_PENALTY_PROPERTY, 0, 0])?.get(8).map(|&penalty| penalty != 0)
 }
 
 /// The NVMe health log.

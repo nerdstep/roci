@@ -44,26 +44,26 @@ struct Known {
 /// The most ports in use since ROCI started.
 #[derive(Clone, Serialize)]
 pub struct Peak {
-    used: usize,
+    pub used: usize,
     /// The app that had most of them, if there's one.
-    app: Option<String>,
+    pub app: Option<String>,
     /// Milliseconds since 1970.
-    at: u64,
+    pub at: u64,
 }
 
 /// Mirrored in `ui/src/api.ts`.
 #[derive(Serialize)]
 pub struct LimitInfo {
-    key: &'static str,
-    label: String,
-    detail: String,
-    status: String,
+    pub key: &'static str,
+    pub label: String,
+    pub detail: String,
+    pub status: String,
     /// What the status is out of.
-    note: String,
-    low: bool,
+    pub note: String,
+    pub low: bool,
     /// It's low, and the person hasn't said they know.
-    alerting: bool,
-    peak: Option<Peak>,
+    pub alerting: bool,
+    pub peak: Option<Peak>,
 }
 
 impl RunningLow {

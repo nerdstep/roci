@@ -12,13 +12,13 @@ const DAYS: u32 = 30;
 #[derive(Serialize)]
 pub struct ChangeInfo {
     /// Milliseconds since 1970.
-    at: i64,
-    kind: &'static str,
-    title: String,
+    pub at: i64,
+    pub kind: &'static str,
+    pub title: String,
     /// Who made the program or driver.
-    maker: Option<String>,
+    pub maker: Option<String>,
     /// What ROCI said, for its own alerts.
-    detail: Option<String>,
+    pub detail: Option<String>,
 }
 
 /// What changed or went wrong in the last 30 days, the newest first. ROCI's own alerts too.

@@ -186,7 +186,7 @@ mod tests {
     };
 
     fn drive(report: Report) -> Vec<Drive> {
-        vec![Drive { id: "a".into(), name: "A".into(), report: Some(report) }]
+        vec![Drive { id: "a".into(), name: "A".into(), spins: None, report: Some(report) }]
     }
 
     #[test]
@@ -248,7 +248,7 @@ mod tests {
     #[test]
     fn a_drive_without_a_report_says_nothing() {
         let mut watch = DiskWatch::default();
-        let drives = vec![Drive { id: "b".into(), name: "B".into(), report: None }];
+        let drives = vec![Drive { id: "b".into(), name: "B".into(), spins: None, report: None }];
         assert_eq!(watch.check(drives), []);
         assert!(!watch.alerting() && !watch.accept("b"));
     }

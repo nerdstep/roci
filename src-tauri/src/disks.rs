@@ -31,14 +31,14 @@ pub struct Drives {
 /// Mirrored in `ui/src/api.ts`.
 #[derive(Serialize)]
 pub struct DriveInfo {
-    key: String,
-    name: String,
+    pub key: String,
+    pub name: String,
     /// Null if the drive has no report that ROCI can read.
-    healthy: Option<bool>,
+    pub healthy: Option<bool>,
     /// What's wrong, or what the report says when nothing is.
-    detail: String,
+    pub detail: String,
     /// There's something wrong that the person hasn't said they know.
-    alerting: bool,
+    pub alerting: bool,
 }
 
 impl Drives {

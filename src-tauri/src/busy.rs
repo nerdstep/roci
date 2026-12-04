@@ -73,6 +73,12 @@ impl BusyApps {
         }
     }
 
+    /// The names of the apps that are probably stuck, as of the last check.
+    pub fn stuck(&self) -> Vec<String> {
+        let status = self.busy.lock().unwrap().status();
+        status.into_iter().filter(|s| s.stuck).map(|s| s.app.title).collect()
+    }
+
     /// Changes what's known, then saves the ignored apps if they're different and updates
     /// the tray icon.
     fn change<T>(&self, app: &AppHandle, change: impl FnOnce(&mut Busy) -> T) -> T {

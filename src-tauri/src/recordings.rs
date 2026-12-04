@@ -50,45 +50,45 @@ struct Running {
 /// Mirrored in `ui/src/api.ts`.
 #[derive(Serialize)]
 pub struct RecordingList {
-    running: Option<RunningInfo>,
+    pub running: Option<RunningInfo>,
     /// The newest first. The running one is there once it has something to show.
-    recordings: Vec<RecordingInfo>,
+    pub recordings: Vec<RecordingInfo>,
 }
 
 #[derive(Serialize)]
-struct RunningInfo {
-    id: u64,
-    ms: u64,
-    limit_ms: u64,
+pub struct RunningInfo {
+    pub id: u64,
+    pub ms: u64,
+    pub limit_ms: u64,
     /// "It's lagging now" was pressed in the last minute.
-    looking: bool,
+    pub looking: bool,
 }
 
 #[derive(Clone, Serialize)]
-struct RecordingInfo {
+pub struct RecordingInfo {
     /// When it started, in milliseconds since 1970. Also the file's name.
-    id: u64,
-    ms: u64,
-    zones: Vec<ZoneInfo>,
+    pub id: u64,
+    pub ms: u64,
+    pub zones: Vec<ZoneInfo>,
     /// Why it can't be read.
-    error: Option<String>,
+    pub error: Option<String>,
 }
 
 #[derive(Clone, Serialize)]
-struct ZoneInfo {
-    from_ms: u64,
-    to_ms: u64,
-    mark_ms: Option<u64>,
-    findings: Vec<FindingInfo>,
-    summary: String,
+pub struct ZoneInfo {
+    pub from_ms: u64,
+    pub to_ms: u64,
+    pub mark_ms: Option<u64>,
+    pub findings: Vec<FindingInfo>,
+    pub summary: String,
 }
 
 #[derive(Clone, Serialize)]
-struct FindingInfo {
-    likely: bool,
-    title: String,
-    evidence: String,
-    next: String,
+pub struct FindingInfo {
+    pub likely: bool,
+    pub title: String,
+    pub evidence: String,
+    pub next: String,
 }
 
 impl From<Zone> for ZoneInfo {
@@ -176,7 +176,7 @@ impl Recordings {
         zones
     }
 
-    fn list(&self) -> Result<RecordingList> {
+    pub fn list(&self) -> Result<RecordingList> {
         let mut ids = HashSet::new();
         for file in fs::read_dir(&self.folder)? {
             let path = file?.path();

@@ -37,18 +37,18 @@ pub struct Watch {
 /// Mirrored in `ui/src/api.ts`.
 #[derive(Serialize)]
 pub struct SettingInfo {
-    key: String,
-    kind: &'static str,
-    label: String,
+    pub key: String,
+    pub kind: &'static str,
+    pub label: String,
     /// What it's about, and why it matters.
-    detail: String,
-    current: String,
-    normal: String,
-    worse: bool,
+    pub detail: String,
+    pub current: String,
+    pub normal: String,
+    pub worse: bool,
     /// A better value that it could have.
-    possible: Option<String>,
+    pub possible: Option<String>,
     /// Wi-Fi's signal strength, in percent.
-    signal: Option<u32>,
+    pub signal: Option<u32>,
 }
 
 impl Watch {

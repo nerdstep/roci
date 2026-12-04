@@ -71,16 +71,16 @@ struct DriveInfo {
 }
 
 #[derive(Clone, Serialize)]
-struct AppInfo {
-    key: String,
-    title: String,
+pub struct AppInfo {
+    pub key: String,
+    pub title: String,
     /// The share of all cores.
-    cpu: f32,
-    gpu: f32,
-    memory: u64,
-    io_kb: u32,
+    pub cpu: f32,
+    pub gpu: f32,
+    pub memory: u64,
+    pub io_kb: u32,
     /// Sent and received. `None` if Windows doesn't say, as for system services.
-    network_kb: Option<u32>,
+    pub network_kb: Option<u32>,
 }
 
 impl Monitor {
@@ -163,7 +163,7 @@ impl Going {
 }
 
 /// Every app, with its processes added up.
-fn apps(meter: &mut Meter, now: &Reading, network: &HashMap<Id, u32>) -> Vec<AppInfo> {
+pub fn apps(meter: &mut Meter, now: &Reading, network: &HashMap<Id, u32>) -> Vec<AppInfo> {
     let cores = meter.cores().max(1) as f32;
     let mut apps: HashMap<String, AppInfo> = HashMap::new();
     for p in &now.processes {

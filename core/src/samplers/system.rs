@@ -19,7 +19,8 @@ use windows_sys::{
             Ndis::IfOperStatusUp,
         },
         Storage::FileSystem::{
-            CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDiskFreeSpaceExW, OPEN_EXISTING,
+            CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDiskFreeSpaceExW, GetDriveTypeW,
+            OPEN_EXISTING,
         },
         System::{
             IO::DeviceIoControl,
@@ -91,7 +92,6 @@ pub fn memory() -> Result<Memory> {
     Ok(Memory { total: status.ullTotalPhys, free: status.ullAvailPhys })
 }
 
-/// The drive Windows is on.
 #[derive(Debug, Clone)]
 pub struct Drive {
     /// Such as `C:`.
@@ -100,8 +100,24 @@ pub struct Drive {
     pub free: u64,
 }
 
+/// The drive Windows is on.
 pub fn drive() -> Result<Drive> {
-    let name = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+    drive_at(std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into()))
+}
+
+/// All drives in the PC, without USB sticks, discs and network drives.
+pub fn drives() -> Vec<Drive> {
+    const FIXED: u32 = 3;
+    let names = ('A'..='Z').map(|letter| format!("{letter}:"));
+    let fixed = names.filter(|name| {
+        let path: Vec<u16> = format!("{name}\\").encode_utf16().chain([0]).collect();
+        // SAFETY: the path ends with a 0.
+        unsafe { GetDriveTypeW(path.as_ptr()) == FIXED }
+    });
+    fixed.filter_map(|name| drive_at(name).ok()).collect()
+}
+
+fn drive_at(name: String) -> Result<Drive> {
     let path: Vec<u16> = format!("{name}\\").encode_utf16().chain([0]).collect();
     let (mut total, mut free) = (0, 0);
     // SAFETY: the path ends with a 0, and the out-pointers are valid or optional.

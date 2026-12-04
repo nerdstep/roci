@@ -96,13 +96,14 @@ samplers ──> engine ──> files (recordings)
 
 ### The window
 
-A sidebar with six pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at. Settings, above the button, is a small menu for ROCI itself: start at login and quit, the same as in the tray menu.
+A sidebar with seven pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at. Settings, above the button, is a small menu for ROCI itself: start at login and quit, the same as in the tray menu.
 
 - **Monitor:** what the PC is doing now, with the last minute of it, and the top apps.
 - **Doors and corners:** recordings and their findings.
 - **What changed:** the last 30 days on this PC.
 - **Startup:** the apps that start at sign-in, and their cost since.
 - **Services:** dev servers and tools.
+- **Get help:** makes a report for someone who helps with the PC.
 - **Watchdog:** the settings of the PC, the health of its drives and what can run out, which ROCI keeps an eye on. It isn't called Settings, because that would sound like ROCI's own.
 
 The Monitor page measures once a second, only while the window is open, with the same code as a recording (`meter.rs`). Cyan is for measurements, so orange can keep meaning "press this". A gauge changes color when something is high or full, and says so in words.
@@ -131,6 +132,16 @@ Temperatures and fans aren't shown. The CPU's temperature and the case fans take
 - If a dozen entries were written in the same minute, something went over the whole list, such as a new version of Windows, so they're left out.
 
 **Known limits:** Windows only keeps the latest update of each program, and nothing about programs that were removed. Drivers installed without a program or Windows Update aren't seen.
+
+### The report
+
+Helping someone with their PC from far away starts with a lot of questions. The report answers most of them in one file.
+
+- **It works right after installing.** It measures for 10 seconds, and uses the CPU time that Windows has counted since each app started, so it doesn't need any history of ROCI's own. If there is some, such as recordings and alerts, that's in it too.
+- **The person's own words come first,** then what stands out, then everything else. Rows that crossed a limit have a ⚠, so they also stand out as plain text.
+- **One HTML file without scripts.** Any browser opens it, and an AI assistant can read it as it is. It's in English, with dates as 2026-12-03, since the reader may be in another country.
+- **It goes on the desktop** and opens, so it can be read before it's sent. ROCI never sends it.
+- **Left out:** user name, file names and paths, network names, addresses and serial numbers. Program names are in it, since it's of little use without them.
 
 ### Startup apps
 

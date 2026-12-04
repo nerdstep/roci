@@ -16,6 +16,8 @@ The Startup page shows what starts when you sign in, with the CPU time and memor
 
 "It's lagging now", in the window and the tray menu, records your PC for a minute and names the likely cause, or says that nothing stood out. For lag that comes and goes, start a longer recording first and press it when it happens.
 
+The Get help page makes a report to send to someone who helps with the PC, or to their AI assistant. It's one HTML file on the desktop, with what ROCI measured and noticed, and what the person says is wrong.
+
 **What's next** is in [PLAN.md](PLAN.md), with the reasons and measurements behind it.
 
 ## Run it
@@ -26,6 +28,7 @@ You need Windows 10 or 11, [Rust](https://rustup.rs) and [Bun](https://bun.sh).
 bun install
 bun run tauri dev               # the app, reloading as you edit
 bun run tauri build --no-bundle # target/release/roci.exe
+bun run tauri build             # also an installer, in target/release/bundle/nsis
 ```
 
 Closing the window leaves ROCI in the tray. Quit from Settings in the window, or the tray icon's menu. Both can also make it start at login.
@@ -47,4 +50,4 @@ cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test
 
 ## Privacy
 
-Nothing leaves your PC, unless you click Search on the Startup page. That opens a Google search with the app's name and maker in your browser. ROCI saves the normal value of each watched setting, the names of the apps you ignore, any problems with your drives, and its alerts of the last 30 days, in `%APPDATA%\dev.nerdstep.roci`. Recordings go there too, only when you start one, and stay until you delete them. They hold measurements and the names of the busiest apps and the one in front. Never what you type, where the mouse was or what's in a window. Command lines can contain secrets, so it reads them only to name a service or script, then drops them.
+Nothing leaves your PC, unless you click Search on the Startup page. That opens a Google search with the app's name and maker in your browser. ROCI saves the normal value of each watched setting, the names of the apps you ignore, any problems with your drives, and its alerts of the last 30 days, in `%APPDATA%\dev.nerdstep.roci`. Reports are saved on the desktop, and ROCI never sends them anywhere. Recordings go in that folder too, only when you start one, and stay until you delete them. They hold measurements and the names of the busiest apps and the one in front. Never what you type, where the mouse was or what's in a window. Command lines can contain secrets, so it reads them only to name a service or script, then drops them.

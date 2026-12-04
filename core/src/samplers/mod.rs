@@ -9,6 +9,7 @@ pub mod gpu;
 pub mod health;
 pub mod memory;
 pub mod mouse;
+pub mod pc;
 pub mod ports;
 pub mod power;
 pub mod processes;
