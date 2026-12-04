@@ -14,6 +14,11 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Tauri and the rest are still on the older ones. Moving alone would only build two
+      # copies. Remove this when Tauri has moved.
+      - dependency-name: windows-sys
+      - dependency-name: windows-registry
     groups:
       cargo:
         update-types: [minor, patch]
