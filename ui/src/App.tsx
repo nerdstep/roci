@@ -7,6 +7,7 @@ import { Problem } from './components/Problem'
 import { Recordings } from './components/Recordings'
 import { Services } from './components/Services'
 import { Sidebar, type Page } from './components/Sidebar'
+import { Startup } from './components/Startup'
 import { Watchdog } from './components/Watchdog'
 import { useMonitor } from './lib/history'
 import { usePoll } from './lib/poll'
@@ -14,6 +15,7 @@ import { usePoll } from './lib/poll'
 const TITLES: Record<Page, string> = {
   monitor: 'Monitor',
   recordings: 'Doors and corners',
+  startup: 'Startup',
   services: 'Services',
   watchdog: 'Watchdog',
 }
@@ -73,6 +75,7 @@ export function App() {
             </>
           )}
           {page === 'recordings' && <Recordings poll={recordings} run={record} />}
+          {page === 'startup' && <Startup />}
           {page === 'services' && <Services />}
           {page === 'watchdog' && <Watchdog poll={settings} />}
         </div>

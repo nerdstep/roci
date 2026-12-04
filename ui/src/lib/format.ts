@@ -7,6 +7,9 @@ export function formatAge(ms: number): string {
   return minutes ? `${minutes}m` : 'just now'
 }
 
+/** CPU time, such as `4h 48m`. */
+export const formatCpuTime = (ms: number): string => (ms < 60_000 ? '< 1m' : formatAge(ms))
+
 export function formatMemory(bytes: number): string {
   const mb = bytes / 1024 ** 2
   return mb < 1000 ? `${Math.round(mb)} MB` : `${(mb / 1024).toFixed(1)} GB`

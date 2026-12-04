@@ -34,11 +34,6 @@ pub fn key(id: Id) -> String {
     format!("{}-{}", id.pid, id.created)
 }
 
-/// Windows file times count 100 ns units from 1601.
-fn unix_ms(file_time: i64) -> i64 {
-    file_time / 10_000 - 11_644_473_600_000
-}
-
 fn find() -> Result<Vec<Service>> {
     Ok(services::find(&processes::sample()?, &ports::sample()?))
 }
@@ -50,7 +45,7 @@ impl From<Service> for ServiceInfo {
             pid: s.id.pid,
             label: process::command_line(s.id).and_then(|c| services::label(&c)),
             folder: process::working_folder(s.id).map(|f| f.display().to_string()),
-            started: unix_ms(s.id.created),
+            started: s.id.started_ms(),
             runtime: s.name,
             listening: s.listening,
             private_bytes: s.private_bytes,
@@ -83,15 +78,4 @@ fn stop(id: &str) -> Result<()> {
         bail!("{}", failed.join(". "));
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn file_times() {
-        assert_eq!(unix_ms(116_444_736_000_000_000), 0);
-        assert_eq!(unix_ms(116_444_736_010_000_000), 1000);
-    }
 }

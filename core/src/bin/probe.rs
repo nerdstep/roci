@@ -21,6 +21,7 @@ use roci_core::{
     },
     services,
     skips::Skips,
+    startup,
 };
 
 const USAGE: &str = "\
@@ -33,6 +34,7 @@ probe busy [seconds]                    the processes using the most CPU
 probe now [seconds]                     what the PC is doing, and how long it takes to see
 probe record <seconds> <recording.jsonl> what makes the PC slow: pretends it's lagging
 probe findings <recording.jsonl>        the same, from a recording
+probe startup                           what starts at sign-in, and its cost since
 probe services                          dev servers and tools that are running
 probe stop <process id> [--yes]         stops one of those, and what it started";
 
@@ -61,6 +63,7 @@ fn main() -> Result<()> {
         ["now", seconds] => show_now(number(seconds)?),
         ["record", seconds, file] => record(number(seconds)?, file),
         ["findings", file] => show_findings(file),
+        ["startup"] => show_startup(),
         ["services"] => show_services(),
         ["stop", pid] => stop(number(pid)?, false),
         ["stop", pid, "--yes"] => stop(number(pid)?, true),
@@ -220,6 +223,25 @@ fn show_findings(file: &str) -> Result<()> {
             println!("  Nothing stood out.");
         }
     }
+    Ok(())
+}
+
+fn show_startup() -> Result<()> {
+    let start = Instant::now();
+    let apps = startup::find(&processes::sample()?);
+    let took = start.elapsed();
+    for app in apps {
+        let cost = app.cost.map_or_else(
+            || "unknown".into(),
+            |c| {
+                let (minutes, mb) = (c.cpu_ms as f64 / 60_000.0, c.private_bytes >> 20);
+                format!("{minutes:>6.1} min  {mb:>5} MB  {:>2} processes", c.processes)
+            },
+        );
+        let on = if app.on { "on " } else { "off" };
+        println!("{on}  {:<36}  {cost:<36}  {}", app.title, app.maker.unwrap_or_default());
+    }
+    println!("{took:?}");
     Ok(())
 }
 

@@ -1,6 +1,6 @@
 //! Every running process, from one system call. Opens none of them.
 
-use std::mem::offset_of;
+use std::mem::{offset_of, size_of};
 
 use anyhow::{Result, bail};
 use windows_sys::{
@@ -9,6 +9,7 @@ use windows_sys::{
 };
 
 const SYSTEM_PROCESS_INFORMATION: i32 = 5;
+const SYSTEM_PROCESS_ID_INFORMATION: i32 = 88;
 
 /// The start of SYSTEM_PROCESS_INFORMATION. windows-sys leaves out the times.
 #[repr(C)]
@@ -56,6 +57,13 @@ pub struct Id {
     pub created: i64,
 }
 
+impl Id {
+    /// Milliseconds since 1970. Windows file times count 100 ns units from 1601.
+    pub fn started_ms(self) -> i64 {
+        self.created / 10_000 - 11_644_473_600_000
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Sample {
     pub id: Id,
@@ -71,6 +79,31 @@ pub struct Sample {
     pub io_bytes: u64,
     /// Times so far it waited for its memory to be read from disk. Wraps around.
     pub page_reads: u32,
+}
+
+/// The program's file, such as `\Device\HarddiskVolume3\app\app.exe`. Works for other
+/// people's processes too, since it doesn't open them.
+pub fn image_path(pid: u32) -> Option<String> {
+    #[repr(C)]
+    struct Request {
+        pid: usize,
+        path: UNICODE_STRING,
+    }
+    let mut path = vec![0u16; 1024];
+    let bytes = size_of_val(&path[..]) as u16;
+    let path_out = UNICODE_STRING { Length: 0, MaximumLength: bytes, Buffer: path.as_mut_ptr() };
+    let mut request = Request { pid: pid as usize, path: path_out };
+    // SAFETY: `request` is writable for its size, and its buffer for the length it gives.
+    let status = unsafe {
+        NtQuerySystemInformation(
+            SYSTEM_PROCESS_ID_INFORMATION,
+            (&raw mut request).cast(),
+            size_of::<Request>() as u32,
+            std::ptr::null_mut(),
+        )
+    };
+    let len = usize::from(request.path.Length) / 2;
+    (status >= 0 && len > 0).then(|| String::from_utf16_lossy(&path[..len]))
 }
 
 pub fn sample() -> Result<Vec<Sample>> {

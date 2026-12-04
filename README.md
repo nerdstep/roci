@@ -10,6 +10,8 @@ The Services screen lists running dev servers and tools, such as Vite or an MCP 
 
 The settings watchdog notices when a display's refresh rate drops or Wi-Fi falls back to 2.4 GHz, and tells you once. The stuck app detector does the same when an app you aren't using keeps a CPU core busy for 10 minutes, and you can tell it to ignore one. Both work with the window closed.
 
+The Startup page shows what starts when you sign in, with the CPU time and memory each app has used since. It can search the web for one, and opens Windows' own settings to turn it off.
+
 "It's lagging now", in the window and the tray menu, records your PC for a minute and names the likely cause, or says that nothing stood out. For lag that comes and goes, start a longer recording first and press it when it happens.
 
 **What's next** is in [PLAN.md](PLAN.md), with the reasons and measurements behind it.
@@ -43,4 +45,4 @@ cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test
 
 ## Privacy
 
-Nothing leaves your PC. ROCI saves the normal value of each watched setting and the names of the apps you ignore, in `%APPDATA%\dev.nerdstep.roci`. Recordings go there too, only when you start one, and stay until you delete them. They hold measurements and the names of the busiest apps and the one in front. Never what you type, where the mouse was or what's in a window. Command lines can contain secrets, so it reads them only to name a service or script, then drops them.
+Nothing leaves your PC, unless you click Search on the Startup page. That opens a Google search with the app's name and maker in your browser. ROCI saves the normal value of each watched setting and the names of the apps you ignore, in `%APPDATA%\dev.nerdstep.roci`. Recordings go there too, only when you start one, and stay until you delete them. They hold measurements and the names of the busiest apps and the one in front. Never what you type, where the mouse was or what's in a window. Command lines can contain secrets, so it reads them only to name a service or script, then drops them.

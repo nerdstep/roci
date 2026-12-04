@@ -3,6 +3,7 @@ mod desktop;
 mod monitor;
 mod recordings;
 mod services;
+mod startup;
 mod store;
 mod watchdog;
 
@@ -52,6 +53,9 @@ pub fn run() {
             recordings::delete_recording,
             services::list_services,
             services::stop_service,
+            startup::list_startup,
+            startup::search_startup_app,
+            startup::open_startup_settings,
             watchdog::list_settings,
             watchdog::accept_setting,
         ])

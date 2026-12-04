@@ -30,7 +30,7 @@ A sixth need came from everyday work: coding agents start dev servers and tools,
 4. **Recording, on demand:** start it to troubleshoot, and stop it when you're done. Nothing is recorded otherwise.
 5. **"It's lagging now":** marks the moment in a recording, or starts a short one, then ranks likely causes.
 
-**Later:** a "what changed?" timeline, a button to stop a stuck app and the startup optimizer.
+**Later:** a "what changed?" timeline, and a button to stop a stuck app.
 
 **Not planned:**
 
@@ -96,10 +96,11 @@ samplers ──> engine ──> files (recordings)
 
 ### The window
 
-A sidebar with four pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at.
+A sidebar with five pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at.
 
 - **Monitor:** what the PC is doing now, with the last minute of it, and the top apps.
 - **Doors and corners:** recordings and their findings.
+- **Startup:** the apps that start at sign-in, and their cost since.
 - **Services:** dev servers and tools.
 - **Watchdog:** the settings of the PC that ROCI keeps an eye on. It isn't called Settings, because that would sound like ROCI's own.
 
@@ -108,6 +109,18 @@ The Monitor page measures once a second, only while the window is open, with the
 **Network use per app** comes from the byte counts that Windows keeps to estimate energy use (`NtQueryInformationProcess`, class 76). They aren't documented, don't include traffic within the PC, and can only be read for programs running as the same user. When at least a fifth of the traffic is from programs that can't be read, such as backup services, the table shows it as "System programs" while sorted by network. Reading those too would take admin rights.
 
 Temperatures and fans aren't shown. The CPU's temperature and the case fans take a driver with admin rights, and polling those sensors can itself cause stutter. The GPU's temperature and fan are easy to read (`D3DKMTQueryAdapterInfo`), if they're wanted later.
+
+### Startup apps
+
+Many PCs are slow because of what starts with them, and people can't tell what an entry is, what it costs or whether they need it.
+
+- **What it costs** is measured: the CPU time and memory of every running process whose program is in the app's folder, helpers and system services included. It stands out from 5% of a core on average, or 500 MB.
+- **What it is** comes from the program's own file, or from its package for Store apps. Entries in the same folder are one app.
+- **Whether to keep it** isn't ROCI's to say. A button searches the web for it.
+
+**There's no list of known apps on purpose.** Microsoft's winget catalog has descriptions for about 12,850 and may be reused (MIT), but it would add size and upkeep, and says nothing about whether an app needs to start with Windows. BleepingComputer's list does, but it isn't offered for download.
+
+**Known limits:** only running processes count, so a program that did its work and ended has no cost. An entry that runs a script, or goes through `rundll32`, can't be told apart from others.
 
 ### The settings watchdog
 
@@ -317,12 +330,13 @@ This is version 1.
 - [ ] Stop a stuck app from its finding, after confirming.
 - [ ] Commands that list services as JSON and stop one, so agents can clean up after themselves.
 
-### 4. Optimizer
+### 4. Startup apps
 
-- [ ] List startup apps with the CPU and memory they've used since sign-in.
-- [ ] Turn one off or on, the way Task Manager does. Each change is confirmed, logged and can be undone.
+- [x] List startup apps with the CPU time and memory they've used, the costliest first.
+- [x] Search the web for one, and open Windows' own settings to turn it off.
+- [ ] Services and scheduled tasks that start with Windows, only to look at.
 
-This comes last because it's the only part that changes system settings. Startup entries for all users need admin rights, so at first those are shown but can't be changed.
+ROCI has no switches of its own for these. Windows already has them, with the same undo, and that keeps the rule that ROCI changes no settings.
 
 ## Risks and open questions
 
@@ -336,6 +350,7 @@ This comes last because it's the only part that changes system settings. Startup
 
 ## Decisions
 
+- **ROCI stays lean.** It mustn't become the kind of app it's meant to find. Before adding something, ask whether Windows already does it, whether it has to run in the background, and what it adds to the program's size and memory. Measure the last two.
 - **The repo starts private and is meant to go public.** Write docs and commits for strangers from the start. Recordings from real PCs stay out of the repo, and test data is made up or scrubbed.
 - **Recording is on demand.** It's for troubleshooting, so it's never on by default.
 - **Recordings are files, not a database.** Each is written once, from start to end, and always read as a whole. Deleting one is deleting a file.

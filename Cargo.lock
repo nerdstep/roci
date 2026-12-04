@@ -2866,6 +2866,7 @@ dependencies = [
  "anyhow",
  "serde",
  "serde_json",
+ "windows-registry",
  "windows-sys 0.61.2",
 ]
 

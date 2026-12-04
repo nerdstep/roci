@@ -127,7 +127,29 @@ export interface MonitorApp {
   network_kb: number | null
 }
 
+/** An app that starts at sign-in, or would if it weren't turned off. */
+export interface StartupApp {
+  key: string
+  title: string
+  /** The company that made it, if its file says. */
+  maker: string | null
+  on: boolean
+  /** What its running processes have used. Null if that can't be told apart from others. */
+  cost: {
+    processes: number
+    cpu_ms: number
+    private_bytes: number
+    /** How long the oldest of them has run. */
+    running_ms: number
+  } | null
+}
+
 export const api = {
+  listStartup: () => invoke<StartupApp[]>('list_startup'),
+  /** Opens a web search about it in the browser. */
+  searchStartupApp: (key: string) => invoke<void>('search_startup_app', { key }),
+  /** Opens the page of Windows' Settings where they can be turned off and on. */
+  openStartupSettings: () => invoke<void>('open_startup_settings'),
   readMonitor: () => invoke<Monitor>('read_monitor'),
   listRecordings: () => invoke<Recordings>('list_recordings'),
   startRecording: (minutes: number) => invoke<void>('start_recording', { minutes }),

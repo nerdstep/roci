@@ -14,4 +14,5 @@ pub mod recording;
 pub mod samplers;
 pub mod services;
 pub mod skips;
+pub mod startup;
 pub mod watchdog;
