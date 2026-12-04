@@ -328,7 +328,6 @@ This is version 1.
 - [ ] "What changed?": driver installs, Windows updates and app installs, read from Windows' own logs.
 - [ ] Compare two recordings, to see whether a fix helped.
 - [ ] Stop a stuck app from its finding, after confirming.
-- [ ] Commands that list services as JSON and stop one, so agents can clean up after themselves.
 
 ### 4. Startup apps
 
@@ -337,6 +336,10 @@ This is version 1.
 - [ ] Services and scheduled tasks that start with Windows, only to look at.
 
 ROCI has no switches of its own for these. Windows already has them, with the same undo, and that keeps the rule that ROCI changes no settings.
+
+### Tabled
+
+- A way for coding agents to list services and stop the ones they started. Maybe as an MCP server, later.
 
 ## Risks and open questions
 
