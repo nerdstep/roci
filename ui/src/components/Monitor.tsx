@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
-import type { Monitor as Reading, Setting } from '@/api'
+import type { Drive, Monitor as Reading, Setting } from '@/api'
 import { Bar, Gauge, type Limits } from '@/components/Gauge'
 import { Problem } from '@/components/Problem'
 import { Sparkline } from '@/components/Sparkline'
@@ -16,14 +16,22 @@ const MEMORY: Limits = { high: 0.85, full: 0.92 }
 const DISK: Limits = { high: 0.8, full: 0.95 }
 
 /** What the PC is doing right now. */
-export function Monitor({ poll, wifi }: { poll: Poll<Live>; wifi: Setting | undefined }) {
+export function Monitor({
+  poll,
+  wifi,
+  drives,
+}: {
+  poll: Poll<Live>
+  wifi: Setting | undefined
+  drives: Drive[]
+}) {
   const { value: live, error } = poll
   return (
     <>
       <Problem>{error}</Problem>
       {live ? (
         <>
-          <Meters now={live.now} history={live.history} wifi={wifi} />
+          <Meters now={live.now} history={live.history} wifi={wifi} drives={drives} />
           <TopApps now={live.now} />
         </>
       ) : (
@@ -33,16 +41,25 @@ export function Monitor({ poll, wifi }: { poll: Poll<Live>; wifi: Setting | unde
   )
 }
 
+/** One word for all drives, if any of them says. */
+function healthOf(drives: Drive[]): string | null {
+  if (drives.some((d) => d.healthy === false)) return 'Needs attention'
+  return drives.some((d) => d.healthy) ? 'Healthy' : null
+}
+
 function Meters({
   now,
   history,
   wifi,
+  drives,
 }: {
   now: Reading
   history: Reading[]
   wifi: Setting | undefined
+  drives: Drive[]
 }) {
   const { gpu, drive } = now
+  const health = healthOf(drives)
   return (
     <div className="grid grid-cols-6 gap-4">
       <Card title="CPU" wide>
@@ -107,6 +124,7 @@ function Meters({
           facts={[
             ['Speed', formatRate(now.disk_kb)],
             ['Response', `${now.disk_ms.toFixed(1)} ms`],
+            ...(health ? [['Health', health] as const] : []),
             ...(drive
               ? [
                   [

@@ -1,5 +1,6 @@
 mod busy;
 mod desktop;
+mod disks;
 mod monitor;
 mod recordings;
 mod services;
@@ -11,6 +12,7 @@ use std::{fs, path::PathBuf, time::Duration};
 
 use busy::BusyApps;
 use desktop::MINIMIZED_ARG;
+use disks::Drives;
 use monitor::Monitor;
 use recordings::Recordings;
 use tauri::{Manager, RunEvent, WindowEvent};
@@ -61,6 +63,9 @@ pub fn run() {
             startup::open_startup_settings,
             watchdog::list_settings,
             watchdog::accept_setting,
+            watchdog::open_setting,
+            disks::list_drives,
+            disks::accept_drive,
         ])
         .setup(move |app| {
             let folder = match test_folder {
@@ -70,6 +75,7 @@ pub fn run() {
             fs::create_dir_all(&folder)?;
             app.manage(Watch::new(&folder));
             app.manage(BusyApps::new(&folder));
+            app.manage(Drives::new(&folder));
             app.manage(Recordings::new(&folder)?);
             app.manage(Monitor::default());
             desktop::setup_tray(app.handle())?;
@@ -78,6 +84,7 @@ pub fn run() {
                 loop {
                     handle.state::<Watch>().check(&handle);
                     handle.state::<BusyApps>().check(&handle);
+                    handle.state::<Drives>().check(&handle);
                     std::thread::sleep(CHECK_EVERY);
                 }
             })?;

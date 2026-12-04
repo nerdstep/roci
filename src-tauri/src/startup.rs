@@ -1,13 +1,13 @@
 //! The Startup page's commands.
 
-use std::process::Command;
-
 use anyhow::{Context, Result};
 use roci_core::{
     samplers::processes,
     startup::{self, StartupApp},
 };
 use serde::Serialize;
+
+use crate::desktop;
 
 /// Mirrored in `ui/src/api.ts`.
 #[derive(Serialize)]
@@ -60,20 +60,13 @@ pub fn search_startup_app(key: String) -> Result<(), String> {
 fn search(key: &str) -> Result<()> {
     let apps = find()?;
     let app = apps.iter().find(|a| a.key == key).context("It isn't there any more.")?;
-    open(&search_url(&app.title, app.maker.as_deref()))
+    desktop::open_link(&search_url(&app.title, app.maker.as_deref()))
 }
 
 /// Opens the page of Windows' Settings where apps can be turned off and on.
 #[tauri::command(async)]
 pub fn open_startup_settings() -> Result<(), String> {
-    open("ms-settings:startupapps").map_err(|e| format!("{e:#}"))
-}
-
-/// Opens a link with whatever Windows opens it with.
-fn open(url: &str) -> Result<()> {
-    let mut command = Command::new("rundll32.exe");
-    command.args(["url.dll,FileProtocolHandler", url]).spawn().context("opening it failed")?;
-    Ok(())
+    desktop::open_link("ms-settings:startupapps").map_err(|e| format!("{e:#}"))
 }
 
 /// Only the app's name and maker go into it.

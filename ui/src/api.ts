@@ -24,11 +24,28 @@ export interface Service {
 /** A setting the watchdog follows, such as a display's refresh rate. */
 export interface Setting {
   key: string
+  kind: 'display' | 'wifi'
   label: string
+  /** What it's about, and why it matters. */
+  detail: string
   /** Such as `144 Hz`. */
   current: string
   normal: string
   worse: boolean
+  /** A better value that it could have. */
+  possible: string | null
+}
+
+/** A drive built into the PC. */
+export interface Drive {
+  key: string
+  name: string
+  /** Null if the drive has no report that ROCI can read. */
+  healthy: boolean | null
+  /** What's wrong, or what the report says when nothing is. */
+  detail: string
+  /** There's something wrong that the person hasn't said they know. */
+  alerting: boolean
 }
 
 /** An app that has kept a CPU core busy for a while. */
@@ -168,6 +185,11 @@ export const api = {
   listSettings: () => invoke<Setting[]>('list_settings'),
   /** Makes the current value the normal one. */
   acceptSetting: (key: string) => invoke<void>('accept_setting', { key }),
+  /** Opens the page of Windows' Settings where it can be changed. */
+  openSetting: (key: string) => invoke<void>('open_setting', { key }),
+  listDrives: () => invoke<Drive[]>('list_drives'),
+  /** The person knows about its problems. */
+  acceptDrive: (key: string) => invoke<void>('accept_drive', { key }),
   listServices: () => invoke<Service[]>('list_services'),
   stopService: (id: string) => invoke<void>('stop_service', { id }),
 }

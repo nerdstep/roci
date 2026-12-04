@@ -29,6 +29,7 @@ probe mouse [seconds] [recording.csv]   how often mouse reports go missing
 probe replay <recording.csv>            the same, from a recording
 probe wifi                              the Wi-Fi band and signal
 probe displays                          resolution and refresh rate
+probe drives                            what the drives say about their health
 probe ports                             the processes using the most ports
 probe busy [seconds]                    the processes using the most CPU
 probe now [seconds]                     what the PC is doing, and how long it takes to see
@@ -52,8 +53,13 @@ fn main() -> Result<()> {
         }
         ["displays"] => {
             for d in samplers::display::sample()? {
-                println!("{}: {}x{} at {} Hz", d.name, d.width, d.height, d.hz);
+                let most = samplers::display::fastest(&d);
+                println!("{}: {}x{} at {} Hz of {most:?}", d.name, d.width, d.height, d.hz);
             }
+            Ok(())
+        }
+        ["drives"] => {
+            samplers::health::sample().iter().for_each(|d| println!("{}: {:?}", d.name, d.report));
             Ok(())
         }
         ["ports"] => show_ports(),

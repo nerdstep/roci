@@ -1,6 +1,9 @@
 //! The tray icon, and the window it opens.
 
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::{
+    process::Command,
+    sync::atomic::{AtomicU8, Ordering},
+};
 
 use anyhow::{Context, Result};
 use tauri::{
@@ -43,12 +46,19 @@ pub fn show_main(app: &AppHandle) {
 
 /// Enough for the Monitor page without scrolling, or what the screen has room for.
 fn size(app: &AppHandle) -> (f64, f64) {
-    const WANTED: (f64, f64) = (1040.0, 880.0);
+    const WANTED: (f64, f64) = (1040.0, 904.0);
     /// The title bar, and a little space.
     const AROUND: f64 = 48.0;
     let Ok(Some(screen)) = app.primary_monitor() else { return WANTED };
     let room = screen.work_area().size.to_logical::<f64>(screen.scale_factor());
     (WANTED.0.min(room.width - AROUND), WANTED.1.min(room.height - AROUND))
+}
+
+/// Opens a web address or a page of Windows' Settings.
+pub fn open_link(link: &str) -> Result<()> {
+    let mut command = Command::new("rundll32.exe");
+    command.args(["url.dll,FileProtocolHandler", link]).spawn().context("opening it failed")?;
+    Ok(())
 }
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -168,6 +178,7 @@ pub enum Attention {
     App = 2,
     /// Not a problem, but nobody should be recorded without knowing.
     Recording = 4,
+    Drive = 8,
 }
 
 const ALERT: [u8; 3] = [0xe5, 0x48, 0x4d];
@@ -191,7 +202,7 @@ pub fn show_alerting(app: &AppHandle, about: Attention, alerting: bool) {
     }
     let has = |about: Attention| now & about as u8 != 0;
     let mut shown = icon.clone().to_owned();
-    if has(Attention::Setting) || has(Attention::App) {
+    if has(Attention::Setting) || has(Attention::App) || has(Attention::Drive) {
         shown = with_dot(&shown, ALERT, false);
     }
     if has(Attention::Recording) {
@@ -202,6 +213,7 @@ pub fn show_alerting(app: &AppHandle, about: Attention, alerting: bool) {
         (Attention::Recording, "recording"),
         (Attention::Setting, "a setting has changed"),
         (Attention::App, "an app may be stuck"),
+        (Attention::Drive, "a drive needs attention"),
     ];
     let parts: Vec<&str> = parts.iter().filter(|(a, _)| has(*a)).map(|(_, text)| *text).collect();
     let tooltip =

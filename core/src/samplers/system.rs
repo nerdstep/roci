@@ -125,9 +125,9 @@ pub struct DiskUse {
 }
 
 /// The PC's disks, kept open between samples.
-pub struct Disks(Vec<Disk>);
+pub struct Disks(pub(super) Vec<Disk>);
 
-struct Disk(HANDLE);
+pub(super) struct Disk(pub(super) HANDLE);
 
 // SAFETY: a file handle works on any thread.
 unsafe impl Send for Disk {}

@@ -9,7 +9,10 @@ use std::{
 
 use roci_core::{
     recording::Worse,
-    samplers::{display, wifi},
+    samplers::{
+        display::{self, Display},
+        wifi::{self, Connection},
+    },
     watchdog::{self, Alert, Value, Watchdog},
 };
 use serde::Serialize;
@@ -33,10 +36,15 @@ pub struct Watch {
 #[derive(Serialize)]
 pub struct SettingInfo {
     key: String,
+    kind: &'static str,
     label: String,
+    /// What it's about, and why it matters.
+    detail: String,
     current: String,
     normal: String,
     worse: bool,
+    /// A better value that it could have.
+    possible: Option<String>,
 }
 
 impl Watch {
@@ -48,6 +56,11 @@ impl Watch {
     }
 
     pub fn check(&self, app: &AppHandle) {
+        self.look(app);
+    }
+
+    /// Checks, and returns what it was based on.
+    fn look(&self, app: &AppHandle) -> (Vec<Display>, Option<Connection>) {
         // Either can fail for a while, such as when signed out. Then there's nothing to say.
         let displays = display::sample().unwrap_or_default();
         let wifi = wifi::sample().ok().flatten();
@@ -57,6 +70,7 @@ impl Watch {
         for alert in alerts {
             notify(app, &alert);
         }
+        (displays, wifi)
     }
 
     /// The settings that are worse than usual, as of the last check.
@@ -112,16 +126,60 @@ fn notify(app: &AppHandle, alert: &Alert) {
 /// The watched settings as they are right now.
 #[tauri::command(async)]
 pub fn list_settings(app: AppHandle, watch: State<Watch>) -> Vec<SettingInfo> {
-    watch.check(&app);
+    let (displays, wifi) = watch.look(&app);
     let status = watch.dog.lock().unwrap().status();
-    let info = status.into_iter().map(|s| SettingInfo {
-        key: s.reading.key,
-        label: s.reading.label,
-        current: s.reading.value.to_string(),
-        normal: s.normal.to_string(),
-        worse: s.worse,
+    let info = status.into_iter().map(|s| {
+        let display = displays.iter().find(|d| watchdog::display_key(d) == s.reading.key);
+        let (kind, detail, possible) = match display {
+            Some(d) => about_display(d),
+            None => ("wifi", about_wifi(wifi.as_ref()), None),
+        };
+        SettingInfo {
+            key: s.reading.key,
+            kind,
+            label: s.reading.label,
+            detail,
+            current: s.reading.value.to_string(),
+            normal: s.normal.to_string(),
+            worse: s.worse,
+            possible,
+        }
     });
     info.collect()
+}
+
+fn about_display(d: &Display) -> (&'static str, String, Option<String>) {
+    let what = format!("Refresh rate at {} × {}. ", d.width, d.height);
+    // Windows calls 143.99 both 143 and 144.
+    let faster = display::fastest(d).filter(|&most| most > d.hz + 1);
+    let detail = match faster {
+        Some(most) => format!(
+            "{what}It supports up to {most} Hz at this size, which makes the mouse and moving \
+             windows look smoother."
+        ),
+        None => format!("{what}That's the fastest it supports at this size."),
+    };
+    ("display", detail, faster.map(|most| format!("{most} Hz")))
+}
+
+fn about_wifi(wifi: Option<&Connection>) -> String {
+    let why = "2.4 GHz is slower than the other bands, and can make a wireless mouse choppy.";
+    match wifi {
+        Some(w) => {
+            format!("Signal {}%, receiving at up to {} Mbps. {why}", w.signal, w.receive_mbps)
+        }
+        None => why.into(),
+    }
+}
+
+/// Opens the page of Windows' Settings where one of them can be changed.
+#[tauri::command(async)]
+pub fn open_setting(key: String) -> Result<(), String> {
+    let page = match key.as_str() {
+        watchdog::WIFI_KEY => "ms-settings:network-wifi",
+        _ => "ms-settings:display-advanced",
+    };
+    desktop::open_link(page).map_err(|e| format!("{e:#}"))
 }
 
 /// Makes a setting's current value its normal one.

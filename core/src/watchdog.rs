@@ -62,16 +62,23 @@ pub struct Reading {
     pub value: Value,
 }
 
+/// A display's key. Each resolution has its own normal: a game that switches both isn't a
+/// problem.
+pub fn display_key(d: &Display) -> String {
+    format!("display {} {}x{}", d.id, d.width, d.height)
+}
+
+pub const WIFI_KEY: &str = "wifi";
+
 /// What there is to watch, from the samplers.
 pub fn readings(displays: &[Display], wifi: Option<&Connection>) -> Vec<Reading> {
     let displays = displays.iter().map(|d| Reading {
-        // Each resolution has its own normal: a game that switches both isn't a problem.
-        key: format!("display {} {}x{}", d.id, d.width, d.height),
+        key: display_key(d),
         label: if d.name.is_empty() { "Display".into() } else { d.name.clone() },
         value: Value::RefreshRate(d.hz),
     });
     let wifi = wifi.and_then(|w| w.band).map(|band| Reading {
-        key: "wifi".into(),
+        key: WIFI_KEY.into(),
         label: "Wi-Fi".into(),
         value: Value::WifiBand(band),
     });

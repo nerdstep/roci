@@ -102,7 +102,7 @@ A sidebar with five pages. "It's lagging now" is at the bottom of it, so it's wi
 - **Doors and corners:** recordings and their findings.
 - **Startup:** the apps that start at sign-in, and their cost since.
 - **Services:** dev servers and tools.
-- **Watchdog:** the settings of the PC that ROCI keeps an eye on. It isn't called Settings, because that would sound like ROCI's own.
+- **Watchdog:** the settings of the PC and the health of its drives, which ROCI keeps an eye on. It isn't called Settings, because that would sound like ROCI's own.
 
 The Monitor page measures once a second, only while the window is open, with the same code as a recording (`meter.rs`). Cyan is for measurements, so orange can keep meaning "press this". A gauge changes color when something is high or full, and says so in words.
 
@@ -131,6 +131,8 @@ It checks every 15 seconds, at a cost of about 0.03% of one core.
 - **It waits a minute before alerting,** then alerts once. It won't alert about that setting again until it's been back to normal for 10 minutes.
 - **The tray icon gets a dot** while something it alerted about is still worse, in case the notification was missed.
 
+The Watchdog page also says when a display supports a faster refresh rate than it has, since a monitor that was always at 60 Hz never gets worse. That's shown, but never an alert: some people choose it.
+
 **Known limit:** there's one normal Wi-Fi band for all networks, because network names aren't stored. A laptop that moves between networks could get an alert on one that only has 2.4 GHz.
 
 ### The stuck app detector
@@ -154,6 +156,19 @@ A list on the Monitor page shows everything that's been busy for a minute, inclu
 - A long script or scheduled job has no window, so it gets an alert the first time. That's what "ignore" is for.
 - A game that goes quiet in the background for over a minute, then gets busy again by itself, gets an alert.
 - ROCI only knows what was in front since it started.
+
+### Drive health
+
+NVMe drives keep a health report that can be read without admin rights (`IOCTL_STORAGE_QUERY_PROPERTY`). ROCI reads it once an hour and alerts when:
+
+- the drive reports a problem, other than being too hot
+- it has had a data error, or more than before
+- 90% of its rated life is used
+- its spare space is within 5 points of what the drive calls too little
+
+Drives don't recover, so each problem is told once, and that's saved. The tray icon keeps its dot until the person says "I know".
+
+**Known limit:** SATA drives and hard disks need admin rights for the same, so they show "Can't tell". USB drives aren't listed.
 
 ### What a recording samples
 

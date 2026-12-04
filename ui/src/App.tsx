@@ -28,6 +28,7 @@ export function App() {
   const recordings = usePoll(api.listRecordings)
   const busy = usePoll(api.listBusy)
   const settings = usePoll(api.listSettings)
+  const drives = usePoll(api.listDrives)
   const [failed, setFailed] = useState<string | null>(null)
 
   const run = async (act: () => Promise<void>) => {
@@ -45,6 +46,7 @@ export function App() {
 
   const stuck = busy.value?.apps.find((a) => a.stuck)
   const worse = settings.value?.find((s) => s.worse)
+  const failing = drives.value?.find((d) => d.alerting)
 
   return (
     <div className="flex h-full">
@@ -56,7 +58,9 @@ export function App() {
         }}
         attention={{
           monitor: stuck && `${stuck.title} may be stuck`,
-          watchdog: worse && `${worse.label} is at ${worse.current}, usually ${worse.normal}`,
+          watchdog: failing
+            ? `${failing.name} needs attention`
+            : worse && `${worse.label} is at ${worse.current}, usually ${worse.normal}`,
         }}
         running={recordings.value?.running ?? null}
         onLagging={() => {
@@ -74,14 +78,18 @@ export function App() {
           {page === 'monitor' && (
             <>
               {stuck && <Busy poll={busy} />}
-              <Monitor poll={monitor} wifi={settings.value?.find((s) => s.key === 'wifi')} />
+              <Monitor
+                poll={monitor}
+                wifi={settings.value?.find((s) => s.kind === 'wifi')}
+                drives={drives.value ?? []}
+              />
               {!stuck && <Busy poll={busy} />}
             </>
           )}
           {page === 'recordings' && <Recordings poll={recordings} run={record} />}
           {page === 'startup' && <Startup />}
           {page === 'services' && <Services />}
-          {page === 'watchdog' && <Watchdog poll={settings} />}
+          {page === 'watchdog' && <Watchdog settings={settings} drives={drives} />}
         </div>
       </main>
     </div>
