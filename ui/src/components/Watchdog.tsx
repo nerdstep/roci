@@ -51,9 +51,8 @@ export function Watchdog({
   return (
     <section className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        ROCI checks these every 15 seconds, and the drives’ health every hour, also with this window
-        closed. When one gets worse, you get a notification, and a red dot on the tray icon until
-        it’s fixed.
+        ROCI checks these in the background and tells you when one gets worse. The tray icon keeps a
+        red dot until it’s fixed or you dismiss it.
       </p>
       <Problem>{failed ?? settings.error ?? drives.error ?? limits.error}</Problem>
       <ul className="divide-y rounded-xl border bg-card">
@@ -73,7 +72,7 @@ export function Watchdog({
                 size="sm"
                 onClick={() => void run(() => api.openSetting(s.kind))}
               >
-                Open in Windows
+                {FIXES[s.kind]}
               </Button>
             )}
             {s.worse && (
@@ -82,7 +81,7 @@ export function Watchdog({
                 size="sm"
                 onClick={() => void run(() => api.acceptSetting(s.key))}
               >
-                This is my new normal
+                Keep {s.kind === 'power' ? s.current.toLowerCase() : s.current}
               </Button>
             )}
           </Item>
@@ -102,7 +101,7 @@ export function Watchdog({
                 size="sm"
                 onClick={() => void run(() => api.openSetting('space'))}
               >
-                Open in Windows
+                Free up space
               </Button>
             )}
             {l.alerting && (
@@ -111,7 +110,7 @@ export function Watchdog({
                 size="sm"
                 onClick={() => void run(() => api.acceptLimit(l.key))}
               >
-                I know
+                Dismiss
               </Button>
             )}
           </Item>
@@ -120,9 +119,9 @@ export function Watchdog({
           <Item
             key={d.key}
             icon={HardDrive}
-            title={d.name}
-            detail={d.detail}
-            status={d.healthy === null ? 'Can’t tell' : d.healthy ? 'Healthy' : 'Needs attention'}
+            title="Drive health"
+            detail={`${d.name}. ${d.detail}`}
+            status={d.healthy === null ? 'Unknown' : d.healthy ? 'Healthy' : 'Needs attention'}
             warn={d.healthy === false}
           >
             {d.alerting && (
@@ -131,7 +130,7 @@ export function Watchdog({
                 size="sm"
                 onClick={() => void run(() => api.acceptDrive(d.key))}
               >
-                I know
+                Dismiss
               </Button>
             )}
           </Item>
@@ -141,11 +140,19 @@ export function Watchdog({
   )
 }
 
+/** What the button that opens Windows' settings is for. Memory speed isn't among them. */
+const FIXES: Record<Exclude<Setting['kind'], 'memory'>, string> = {
+  display: 'Change refresh rate',
+  wifi: 'Open Wi-Fi settings',
+  wired: 'Open network settings',
+  power: 'Change power mode',
+}
+
 function noteFor(s: Setting): string | undefined {
   if (s.worse) return `usually ${s.normal}`
   if (s.possible) return `could be ${s.possible}`
-  // It can't change by itself, so there's no usual.
-  return s.kind === 'memory' ? undefined : 'as usual'
+  // It can't change by itself, so there's no normal.
+  return s.kind === 'memory' ? undefined : 'normal'
 }
 
 function peakText({ peak }: Limit): string {
@@ -155,9 +162,8 @@ function peakText({ peak }: Limit): string {
     hour: 'numeric',
     minute: '2-digit',
   })
-  const [used, part] = [peak.used, peak.app_used].map((n) => n.toLocaleString('en'))
-  const whose = peak.app ? `for ${peak.app}` : 'already closing'
-  return `Most since ROCI started: ${used} (${peak.kind}) on ${at}, ${part} of them ${whose}.`
+  const whose = peak.app ? `, mostly ${peak.app}` : ''
+  return `Most since ROCI started: ${peak.used.toLocaleString('en')} on ${at}${whose}.`
 }
 
 function Item({

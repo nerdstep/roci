@@ -47,11 +47,8 @@ export interface Limit {
   low: boolean
   /** It's low, and the person hasn't said they know. */
   alerting: boolean
-  /**
-   * The most ports in use since ROCI started, and the app that had the most of them. No app for
-   * connections that were closing.
-   */
-  peak: { used: number; kind: string; app: string | null; app_used: number; at: number } | null
+  /** The most ports in use since ROCI started, and the app that had most of them, if one did. */
+  peak: { used: number; app: string | null; at: number } | null
 }
 
 /** A drive built into the PC. */

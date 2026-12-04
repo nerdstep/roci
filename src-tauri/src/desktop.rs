@@ -212,10 +212,10 @@ pub fn show_alerting(app: &AppHandle, about: Attention, alerting: bool) {
     let _ = tray.set_icon(Some(shown));
     let parts = [
         (Attention::Recording, "recording"),
-        (Attention::Setting, "a setting has changed"),
+        (Attention::Setting, "a setting got worse"),
         (Attention::App, "an app may be stuck"),
         (Attention::Drive, "a drive needs attention"),
-        (Attention::RunningLow, "something is running out"),
+        (Attention::RunningLow, "space or network ports are low"),
     ];
     let parts: Vec<&str> = parts.iter().filter(|(a, _)| has(*a)).map(|(_, text)| *text).collect();
     let tooltip =

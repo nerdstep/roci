@@ -14,7 +14,7 @@ use roci_core::{
         memory::{self, Module},
         power::{self, PowerMode},
         system::{self, Wired},
-        wifi::{self, Connection},
+        wifi::{self, Band, Connection},
     },
     watchdog::{self, Alert, Status, Value, Watchdog},
 };
@@ -117,25 +117,26 @@ fn notify(app: &AppHandle, alert: &Alert) {
         Value::RefreshRate(_) => (
             format!("{label} dropped to {current}"),
             format!(
-                "It's usually {normal}. To change it back: Settings > System > Display > Advanced display."
-            ),
-        ),
-        Value::LinkSpeed(_) => (
-            format!("{label} slowed down to {current}"),
-            format!("It's usually {normal}. Try another cable, or another port on the router."),
-        ),
-        Value::Power(_) => (
-            "Windows is saving power".into(),
-            format!(
-                "That makes the CPU slower. It's usually on {normal}. To change it back: Settings > \
-                 System > Power."
+                "It usually runs at {normal}. Change it back in Settings > System > Display > \
+                 Advanced display."
             ),
         ),
         Value::WifiBand(_) => (
             format!("{label} moved to {current}"),
             format!(
-                "It's usually on {normal}. {current} is slower, and can make a wireless mouse choppy."
+                "It’s slower than your usual {normal}, and can make a wireless mouse choppy. Try \
+                 reconnecting."
             ),
+        ),
+        Value::LinkSpeed(_) => (
+            format!("Your network cable slowed to {current}"),
+            format!(
+                "It usually runs at {normal}. Try another cable, or another port on the router."
+            ),
+        ),
+        Value::Power(_) => (
+            "Windows is slowing your PC to save power".into(),
+            format!("It’s usually set to {normal}. Change it back in Settings > System > Power."),
         ),
     };
     if let Err(e) = app.notification().builder().title(title).body(body).show() {
@@ -162,7 +163,7 @@ impl Seen {
     fn describe(&self, s: Status) -> SettingInfo {
         let mut possible = None;
         let mut signal = None;
-        let (kind, detail) = match s.reading.value {
+        let (kind, label, detail) = match s.reading.value {
             Value::RefreshRate(_) => {
                 let display =
                     self.displays.iter().find(|d| watchdog::display_key(d) == s.reading.key);
@@ -171,28 +172,46 @@ impl Seen {
                 possible = most
                     .filter(|&most| display.is_some_and(|d| most > d.hz + 1))
                     .map(|most| Value::RefreshRate(most).to_string());
-                ("display", about_display(display, possible.as_deref()))
+                let what = display.map_or(s.reading.label.clone(), |d| {
+                    format!("{} at {} × {}", s.reading.label, d.width, d.height)
+                });
+                let detail = match &possible {
+                    Some(most) => format!(
+                        "{what}. It can run at {most}, which makes the mouse and moving windows look \
+                         smoother."
+                    ),
+                    None => format!("{what}. This is as fast as it goes."),
+                };
+                ("display", "Refresh rate", detail)
             }
-            Value::WifiBand(_) => {
+            Value::WifiBand(band) => {
                 signal = self.wifi.as_ref().map(|w| w.signal);
-                ("wifi", about_wifi(self.wifi.as_ref()))
+                let now = self.wifi.as_ref().map_or(String::new(), |w| {
+                    format!("Signal {}%, up to {} Mbps. ", w.signal, w.receive_mbps)
+                });
+                let means = match band {
+                    Band::Ghz2_4 => "slower than 5 GHz, and can make a wireless mouse choppy",
+                    _ => "fast, and doesn’t disturb a wireless mouse",
+                };
+                ("wifi", "Wi-Fi band", format!("{now}{} is {means}.", s.reading.value))
             }
             Value::LinkSpeed(_) => {
                 let cable = self.wired.iter().find(|w| s.reading.key.ends_with(&w.id));
                 let adapter = cable.map_or(String::new(), |w| format!("{}. ", w.adapter));
-                ("wired", format!("{adapter}A lower speed is often a bad cable or port."))
+                let means = "If this drops, suspect the cable or the port it’s plugged into.";
+                ("wired", "Network cable", format!("{adapter}{means}"))
             }
-            Value::Power(mode) => {
-                possible = (mode == PowerMode::Saving)
-                    .then(|| Value::Power(PowerMode::Balanced).to_string());
-                let what = "Saving power makes the CPU slower. Only checked while plugged in.";
-                ("power", what.into())
+            Value::Power(PowerMode::Saving) => {
+                possible = Some(Value::Power(PowerMode::Balanced).to_string());
+                let means = "Windows is holding your CPU back to save power.";
+                ("power", "Power mode", means.into())
             }
+            Value::Power(_) => ("power", "Power mode", "Your CPU can run at full speed.".into()),
         };
         SettingInfo {
             key: s.reading.key,
             kind,
-            label: s.reading.label,
+            label: label.into(),
             detail,
             current: s.reading.value.to_string(),
             normal: s.normal.to_string(),
@@ -203,28 +222,6 @@ impl Seen {
     }
 }
 
-fn about_display(display: Option<&Display>, faster: Option<&str>) -> String {
-    let Some(d) = display else { return "Refresh rate.".into() };
-    let what = format!("Refresh rate at {} × {}. ", d.width, d.height);
-    match faster {
-        Some(most) => format!(
-            "{what}It supports up to {most} at this size, which makes the mouse and moving windows \
-             look smoother."
-        ),
-        None => format!("{what}That's the fastest it supports at this size."),
-    }
-}
-
-fn about_wifi(wifi: Option<&Connection>) -> String {
-    let why = "2.4 GHz is slower than the other bands, and can make a wireless mouse choppy.";
-    match wifi {
-        Some(w) => {
-            format!("Signal {}%, receiving at up to {} Mbps. {why}", w.signal, w.receive_mbps)
-        }
-        None => why.into(),
-    }
-}
-
 /// Memory often runs slower than it was made for, until someone turns that on in the BIOS.
 /// Shown along with the settings, but never an alert: it can't change by itself.
 fn memory_speed() -> Option<SettingInfo> {
@@ -232,10 +229,6 @@ fn memory_speed() -> Option<SettingInfo> {
     let modules = MODULES.get_or_init(memory::sample);
     let (now, could) = memory::speeds(modules)?;
     let part = &modules[0].part;
-    let what = match modules.len() {
-        1 => format!("1 module, {part}. "),
-        n => format!("{n} modules, {part}. "),
-    };
     let current = format!("{now} MT/s");
     Some(SettingInfo {
         key: "memory".into(),
@@ -243,10 +236,10 @@ fn memory_speed() -> Option<SettingInfo> {
         label: "Memory speed".into(),
         detail: match could {
             Some(could) => format!(
-                "{what}It was probably made for {could}. That's turned on in the BIOS, as EXPO or \
-                 XMP. The gain is often small, and not every PC is stable with it."
+                "Its part number, {part}, suggests {could} MT/s. Turn on EXPO or XMP in the BIOS to \
+                 get it. The gain is often small, and some PCs become unstable."
             ),
-            None => what.trim().into(),
+            None => format!("{part}. ROCI found no faster speed that it was made for."),
         },
         normal: current.clone(),
         current,

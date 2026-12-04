@@ -46,11 +46,8 @@ struct Known {
 #[derive(Clone, Serialize)]
 pub struct Peak {
     used: usize,
-    /// `TCP` or `UDP`, which each have their own.
-    kind: &'static str,
-    /// The app that had the most of them. `None` for connections that were closing.
+    /// The app that had most of them, if there's one.
     app: Option<String>,
-    app_used: usize,
     /// Milliseconds since 1970.
     at: u64,
 }
@@ -90,33 +87,35 @@ impl RunningLow {
                 && known.limits.check(SPACE, limits::space(d.free, d.total))
             {
                 alerts.push((
-                    format!("The {} drive is nearly full", d.name),
+                    format!("Your {} drive is almost full", d.name),
                     format!(
-                        "{} is free. Windows gets slow when it runs out, and updates can fail. \
-                         Settings > System > Storage shows what takes up space.",
+                        "Only {} is left. When space runs out, Windows slows down and updates can \
+                         fail. See what’s using it in Settings > System > Storage.",
                         gigabytes(d.free),
                     ),
                 ));
             }
             if known.peak.as_ref().is_none_or(|peak| now.used > peak.used) {
-                known.peak = Some(peak(kind, now));
+                known.peak = Some(peak(now));
             }
             if known.limits.check(PORTS, limits::ports(now.used, TEMPORARY)) {
-                let who = peak(kind, now);
-                let who_used = thousands(who.app_used);
-                let why = match who.app {
-                    Some(app) => {
-                        format!("{who_used} of them by {app}. Restarting {app} frees them.")
-                    }
-                    None => format!("{who_used} of them for connections that are closing."),
+                let Peak { used, app, .. } = peak(now);
+                let (used, total) = (thousands(used), thousands(TEMPORARY));
+                let (title, who) = match app {
+                    Some(app) => (
+                        format!("{app} is using up your network ports"),
+                        format!("most of them by {app}. Restart it before they run out"),
+                    ),
+                    None => (
+                        "Your network ports are running out".into(),
+                        "by many apps together. Close some before they run out".into(),
+                    ),
                 };
                 alerts.push((
-                    "Network connections are running out".into(),
+                    title,
                     format!(
-                        "{} of {} temporary {kind} ports are in use, {why} When none are left, apps \
-                         can't connect.",
-                        thousands(now.used),
-                        thousands(TEMPORARY),
+                        "{used} of {total} {kind} ports are in use, {who}, or apps won’t be able to \
+                         connect."
                     ),
                 ));
             }
@@ -148,12 +147,15 @@ impl RunningLow {
     }
 }
 
-fn peak(kind: &'static str, now: &ports::Use) -> Peak {
-    let (pid, app_used) = now.most.unwrap_or_default();
-    let running = processes::sample().unwrap_or_default();
-    let app = running.iter().find(|s| s.id.pid == pid && pid != 0).map(|s| busy::identify(s).title);
+fn peak(now: &ports::Use) -> Peak {
+    // Process 0 stands for connections that are closing.
+    let most = now.most.filter(|&(pid, count)| pid != 0 && count * 2 > now.used);
+    let app = most.and_then(|(pid, _)| {
+        let running = processes::sample().ok()?;
+        running.iter().find(|s| s.id.pid == pid).map(|s| busy::identify(s).title)
+    });
     let at = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
-    Peak { used: now.used, kind, app, app_used, at }
+    Peak { used: now.used, app, at }
 }
 
 /// Such as `16,384`.
@@ -171,21 +173,22 @@ pub fn list_limits(state: State<RunningLow>) -> Vec<LimitInfo> {
     let known = state.state.lock().unwrap();
     let space = known.drive.as_ref().map(|d| LimitInfo {
         key: SPACE,
-        label: format!("Space on the {} drive", d.name),
+        label: format!("Free space on {}", d.name),
         detail: format!(
-            "Of {} in total. When little is left, Windows gets slow and updates can fail.",
+            "Out of {}. When this runs out, Windows slows down and updates can fail.",
             gigabytes(d.total),
         ),
-        status: format!("{} free", gigabytes(d.free)),
+        status: gigabytes(d.free),
         low: known.limits.is_low(SPACE),
         alerting: known.limits.is_alerting(SPACE),
         peak: None,
     });
     let ports = LimitInfo {
         key: PORTS,
-        label: "Temporary network ports".into(),
+        label: "Network ports".into(),
         detail: format!(
-            "Of {}. Each connection needs one. When they run out, apps can't connect.",
+            "Apps need one for each connection, and there are {}. If one app uses them all, \
+             nothing else can connect.",
             thousands(TEMPORARY),
         ),
         status: format!("{} in use", thousands(known.ports)),

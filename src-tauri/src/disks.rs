@@ -82,7 +82,7 @@ impl Drives {
 
 fn notify(app: &AppHandle, alert: &Alert) {
     let title = format!("{} needs attention", alert.name);
-    let body = format!("{} Make sure your files are backed up.", alert.problems.join(" "));
+    let body = alert.problems.join(" ");
     if let Err(e) = app.notification().builder().title(title).body(body).show() {
         eprintln!("notification failed: {e}");
     }
@@ -90,12 +90,10 @@ fn notify(app: &AppHandle, alert: &Alert) {
 
 fn describe(report: &Report) -> String {
     format!(
-        "{}% of its rated life used, {}% of its spare space left, no data errors. {:.1} TB written \
-         so far, {} °C.",
+        "{}% worn, no data errors, {} °C, {:.1} TB written so far.",
         report.worn,
-        report.spare,
-        report.bytes_written as f64 / 1e12,
         report.celsius,
+        report.bytes_written as f64 / 1e12,
     )
 }
 
@@ -108,9 +106,9 @@ pub fn list_drives(drives: State<Drives>) -> Vec<DriveInfo> {
         name: s.drive.name,
         healthy: s.drive.report.map(|_| s.problems.is_empty()),
         detail: match &s.drive.report {
-            None => "This drive’s health report can’t be read without admin rights.".into(),
+            None => "ROCI can’t read this drive’s health without admin rights.".into(),
             Some(report) if s.problems.is_empty() => describe(report),
-            Some(_) => format!("{} Make sure your files are backed up.", s.problems.join(" ")),
+            Some(_) => s.problems.join(" "),
         },
         alerting: s.alerting,
     });

@@ -55,23 +55,33 @@ impl Problems {
         }
     }
 
+    /// What's wrong, then what to do. Empty when nothing is.
     fn describe(self, report: &Report) -> Vec<String> {
+        if !self.any() {
+            return Vec::new();
+        }
         let mut text = Vec::new();
         if self.warnings & READ_ONLY != 0 {
-            text.push("It can't be written to any more.".into());
+            text.push("It can no longer save files.".into());
         } else if self.warnings != 0 {
-            text.push("The drive says it's failing.".into());
+            text.push("It reports that it’s failing.".into());
         }
         if self.errors > 0 {
             let times = if self.errors == 1 { "once" } else { &format!("{} times", self.errors) };
-            text.push(format!("Data was lost or damaged {times}."));
+            text.push(format!("It has lost or damaged data {times}."));
         }
         if self.worn {
-            text.push(format!("{}% of its rated life is used.", report.worn));
+            text.push(format!("It’s {}% worn.", report.worn));
         }
         if self.low_spare {
-            text.push(format!("Only {}% of its spare space is left.", report.spare));
+            text.push(format!("Only {}% of its spare capacity is left.", report.spare));
         }
+        let failing = self.warnings != 0 || self.errors > 0;
+        text.push(if failing {
+            "Back up your files now.".into()
+        } else {
+            "Keep your files backed up, and plan to replace it.".into()
+        });
         text
     }
 }
@@ -138,7 +148,7 @@ impl DiskWatch {
                 Some(report) => {
                     let now = Problems::of(report);
                     let known = self.known.get(&drive.id).map(|k| k.accepted).unwrap_or_default();
-                    (if now.any() { now.describe(report) } else { Vec::new() }, now.beyond(known))
+                    (now.describe(report), now.beyond(known))
                 }
                 None => (Vec::new(), false),
             };
@@ -187,7 +197,10 @@ mod tests {
 
         let errors = Report { errors: 2, ..HEALTHY };
         let alerts = watch.check(drive(errors));
-        assert_eq!(alerts[0].problems, ["Data was lost or damaged 2 times."]);
+        assert_eq!(
+            alerts[0].problems,
+            ["It has lost or damaged data 2 times.", "Back up your files now."]
+        );
         assert_eq!(watch.check(drive(errors)), []);
         // Also after a restart.
         let saved = serde_json::to_string(watch.known()).unwrap();
@@ -206,7 +219,7 @@ mod tests {
         watch.check(drive(worn));
         assert!(watch.alerting() && watch.accept("a"));
         assert!(!watch.alerting());
-        assert_eq!(watch.status()[0].problems, ["95% of its rated life is used."]);
+        assert_eq!(watch.status()[0].problems[0], "It’s 95% worn.");
         watch.check(drive(Report { warnings: 4, ..worn }));
         assert!(watch.alerting());
     }
@@ -217,11 +230,18 @@ mod tests {
         assert_eq!(problems(Report { warnings: HOT, worn: 89, spare: 16, ..HEALTHY }).len(), 0);
         assert_eq!(
             problems(Report { spare: 15, ..HEALTHY }),
-            ["Only 15% of its spare space is left."]
+            [
+                "Only 15% of its spare capacity is left.",
+                "Keep your files backed up, and plan to replace it."
+            ]
         );
         assert_eq!(
             problems(Report { warnings: READ_ONLY | 4, errors: 1, ..HEALTHY }),
-            ["It can't be written to any more.", "Data was lost or damaged once."]
+            [
+                "It can no longer save files.",
+                "It has lost or damaged data once.",
+                "Back up your files now."
+            ]
         );
     }
 

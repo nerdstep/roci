@@ -126,7 +126,7 @@ Many PCs are slow because of what starts with them, and people can't tell what a
 
 It checks every 15 seconds, at a cost of about 0.03% of one core.
 
-- **Normal is the best value seen,** until you choose one with "This is my new normal". A chosen value stays until you change it.
+- **Normal is the best value seen,** until you choose one with its "Keep" button, such as "Keep 60 Hz". A chosen value stays until you change it.
 - **Each resolution has its own normal refresh rate,** so a game that switches both isn't a problem.
 - **It waits a minute before alerting,** then alerts once. It won't alert about that setting again until it's been back to normal for 10 minutes.
 - **The tray icon gets a dot** while something it alerted about is still worse, in case the notification was missed.
@@ -166,7 +166,7 @@ It also follows a network cable's speed, which drops with a bad cable or port, a
 - **Space on the Windows drive:** alerts under 10% free, if that's also under 50 GB. A tenth of a large drive is still plenty.
 - **Temporary network ports:** alerts when over 80% of the 16,384 for TCP or UDP are in use, and names the app with the most. Bursts can be short, so from a quarter on, it looks every second.
 
-Each alert comes once, until there's plenty again. "I know" clears the tray icon's dot before that.
+Each alert comes once, until there's plenty again. Dismissing it clears the tray icon's dot before that.
 
 `GetExtendedTcpTable` leaves out sockets that have a port but no connection, which `Get-NetTCPConnection` calls Bound. ROCI adds them from `InternalGetBoundTcpEndpointTable`, which `netstat -q` uses. It isn't documented, so ROCI looks it up while running and does without if it's missing. With it, the counts are the same as PowerShell's.
 
@@ -179,9 +179,9 @@ NVMe drives keep a health report that can be read without admin rights (`IOCTL_S
 - 90% of its rated life is used
 - its spare space is within 5 points of what the drive calls too little
 
-Drives don't recover, so each problem is told once, and that's saved. The tray icon keeps its dot until the person says "I know".
+Drives don't recover, so each problem is told once, and that's saved. The tray icon keeps its dot until the person dismisses it.
 
-**Known limit:** SATA drives and hard disks need admin rights for the same, so they show "Can't tell". USB drives aren't listed.
+**Known limit:** SATA drives and hard disks need admin rights for the same, so they show "Unknown". USB drives aren't listed.
 
 ### What a recording samples
 
@@ -339,7 +339,7 @@ A console program, `probe`, that prints live readings. No UI and no database.
 
 ### 2. Watching and recording
 
-- [x] Settings watchdog, with "this is my new normal" when a change was deliberate.
+- [x] Settings watchdog, with a button to keep a change that was deliberate.
 - [x] Stuck app detector, with a per-app "ignore".
 - [x] Recording: start, stop, a time limit, and the samplers it needs.
 - [x] "It's lagging now": marks the moment in a recording, or records for 60 seconds, then ranks causes.
