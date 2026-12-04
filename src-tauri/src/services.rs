@@ -17,7 +17,7 @@ pub struct ServiceInfo {
     /// Process ID and start time, as text: the start time is too big for a JS number.
     id: String,
     pid: u32,
-    /// The runtime, such as `node`.
+    /// The runtime, such as `node`, or the program if it runs by itself.
     runtime: String,
     /// What it runs, such as `vite`.
     label: Option<String>,
@@ -35,7 +35,7 @@ pub fn key(id: Id) -> String {
 }
 
 fn find() -> Result<Vec<Service>> {
-    Ok(services::find(&processes::sample()?, &ports::sample()?))
+    Ok(services::find(&processes::sample()?, &ports::sample()?, services::built_here))
 }
 
 impl From<Service> for ServiceInfo {
@@ -43,7 +43,7 @@ impl From<Service> for ServiceInfo {
         Self {
             id: key(s.id),
             pid: s.id.pid,
-            label: process::command_line(s.id).and_then(|c| services::label(&c)),
+            label: services::label_of(&s),
             folder: process::working_folder(s.id).map(|f| f.display().to_string()),
             started: s.id.started_ms(),
             runtime: s.name,

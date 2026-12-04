@@ -7,7 +7,7 @@ import { invoke } from '@tauri-apps/api/core'
 export interface Service {
   id: string
   pid: number
-  /** Such as `node`. */
+  /** Such as `node`, or the program if it runs by itself. */
   runtime: string
   /** What it runs, such as `vite`. */
   label: string | null

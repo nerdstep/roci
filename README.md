@@ -6,7 +6,7 @@ ROCI (Resource Observation & Cause Investigator) is a small Windows tray app for
 
 The Monitor page shows how busy the CPU, GPU, memory, disk and network are, and the apps that use them most.
 
-The Services screen lists running dev servers and tools, such as Vite or an MCP server, with their port, folder, age and memory. You can stop one, along with everything it started.
+The Services screen lists running dev servers and tools, such as Vite, an MCP server or a Rust server you built, with their port, folder, age and memory. You can stop one, along with everything it started.
 
 The settings watchdog notices when a display's refresh rate drops or Wi-Fi falls back to 2.4 GHz, and tells you once. The stuck app detector does the same when an app you aren't using keeps a CPU core busy for 10 minutes, and you can tell it to ignore one. Both work with the window closed.
 

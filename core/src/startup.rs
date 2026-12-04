@@ -15,7 +15,7 @@ use windows_registry::{CURRENT_USER, Key, LOCAL_MACHINE, Type};
 
 use crate::{
     process,
-    samplers::processes::{self, Sample},
+    samplers::processes::{self, Sample, driveless},
 };
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -94,16 +94,6 @@ impl Files {
             Self::Unknown => false,
         }
     }
-}
-
-/// Without `C:`, `\\?\C:` or `\Device\HarddiskVolume3`, and lowercase.
-fn driveless(path: &str) -> String {
-    let path = path.to_lowercase();
-    let path = path.strip_prefix(r"\\?\").unwrap_or(&path);
-    if let Some(rest) = path.strip_prefix(r"\device\") {
-        return rest.find('\\').map_or(String::new(), |at| rest[at..].into());
-    }
-    path.split_once(':').map_or(path, |(_, rest)| rest).into()
 }
 
 struct Entry {

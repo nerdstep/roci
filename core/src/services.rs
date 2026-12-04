@@ -1,19 +1,35 @@
 //! Dev services: the servers and tools that editors, terminals and coding agents leave
 //! running. Finds them in a process sample, and says what each one is.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, path::Path};
 
-use crate::samplers::{
-    ports::Ports,
-    processes::{Id, Sample},
+use crate::{
+    process,
+    samplers::{
+        ports::Ports,
+        processes::{self, Id, Sample, driveless},
+    },
 };
 
 /// Runtimes and tools that dev servers and agent helpers run on. Databases are left out on
 /// purpose: stopping one this way could lose data.
 #[rustfmt::skip]
 const TOOLS: &[&str] = &[
-    "bun", "chrome-headless-shell", "deno", "esbuild", "java", "node", "php", "python",
-    "pythonw", "ruby", "uv", "uvx", "workerd",
+    "bun", "chrome-headless-shell", "deno", "dotnet", "esbuild", "java", "node", "php",
+    "python", "pythonw", "ruby", "uv", "uvx", "workerd",
+];
+
+/// Some packages bring one of these along in a project's folder.
+#[rustfmt::skip]
+const DATABASES: &[&str] = &[
+    "mariadbd", "mongod", "mysqld", "postgres", "redis-server", "sqlservr", "valkey-server",
+];
+
+/// Files that a project's folder has at its top.
+#[rustfmt::skip]
+const PROJECT_FILES: &[&str] = &[
+    ".git", "Cargo.toml", "CMakeLists.txt", "go.mod", "package.json", "pyproject.toml",
+    "build.zig", "Makefile",
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -32,11 +48,58 @@ pub fn is_tool(name: &str) -> bool {
     TOOLS.contains(&name) || name.starts_with("python3")
 }
 
+/// Whether a program was built in a project's folder, such as a Rust or Go server. Where it
+/// was started says nothing: `code .` starts an editor in one.
+pub fn built_here(sample: &Sample) -> bool {
+    let Some(path) = processes::image_path(sample.id.pid) else { return false };
+    let home = std::env::var("USERPROFILE").map_or(String::new(), |home| driveless(&home));
+    // The path names a device. This prefix makes it one that files can be opened with.
+    let has =
+        |folder: &str, file: &str| Path::new(&format!(r"\\?\GLOBALROOT{folder}\{file}")).exists();
+    in_project(&path, &home, has)
+}
+
+/// `has` says whether a folder has a file.
+fn in_project(path: &str, home: &str, has: impl Fn(&str, &str) -> bool) -> bool {
+    let plain = driveless(path);
+    // `go run` builds here, and leaves no project around it.
+    if plain.contains(r"\appdata\local\temp\go-build") {
+        return true;
+    }
+    // Installed programs. Agents also build in the temporary folder.
+    let installed = [r"\windows\", r"\program files", r"\programdata\"];
+    let in_app_data = plain.contains(r"\appdata\") && !plain.contains(r"\appdata\local\temp\");
+    if in_app_data || installed.iter().any(|folder| plain.starts_with(folder)) {
+        return false;
+    }
+    std::iter::successors(path.rsplit_once('\\'), |(folder, _)| folder.rsplit_once('\\'))
+        .map(|(folder, _)| folder)
+        // Some people keep their home folder in Git, and everything is in there.
+        .take_while(|folder| {
+            let plain = driveless(folder);
+            !plain.is_empty() && plain != home
+        })
+        .any(|folder| PROJECT_FILES.iter().any(|file| has(folder, file)))
+}
+
+/// What a service is, such as `vite`. `None` for a program of its own, whose name says it and
+/// whose arguments could be anything.
+pub fn label_of(service: &Service) -> Option<String> {
+    let known = is_tool(&service.name);
+    known.then(|| process::command_line(service.id)).flatten().and_then(|c| label(&c))
+}
+
 /// The running dev services, servers first, then oldest first.
 ///
 /// Every tool that listens on a port is listed. Other tools are listed once per group: a
-/// tool that another tool started isn't shown separately.
-pub fn find(running: &[Sample], ports: &HashMap<u32, Ports>) -> Vec<Service> {
+/// tool that another tool started isn't shown separately. Other programs are listed when they
+/// listen on a port and were built on this PC. `built_here` is the function above, except in
+/// tests.
+pub fn find(
+    running: &[Sample],
+    ports: &HashMap<u32, Ports>,
+    built_here: impl Fn(&Sample) -> bool,
+) -> Vec<Service> {
     let by_pid: HashMap<u32, &Sample> = running.iter().map(|s| (s.id.pid, s)).collect();
     // Windows reuses IDs, so a parent younger than its child is someone else.
     let parent = |s: &Sample| {
@@ -62,10 +125,14 @@ pub fn find(running: &[Sample], ports: &HashMap<u32, Ports>) -> Vec<Service> {
 
     let mut services: Vec<Service> = running
         .iter()
-        .filter(|s| is_tool(&s.name))
         .filter_map(|s| {
             let listening = listening(s);
-            if listening.is_empty() && has_tool_above(s) {
+            let listed = if is_tool(&s.name) {
+                !listening.is_empty() || !has_tool_above(s)
+            } else {
+                !listening.is_empty() && !DATABASES.contains(&s.name.as_str()) && built_here(s)
+            };
+            if !listed {
                 return None;
             }
             let mut tree = vec![s];
@@ -187,7 +254,7 @@ mod tests {
             s(30, 3, 20, "cmd"),
             s(40, 4, 30, "esbuild"),
         ];
-        let found = find(&running, &listens(20, 5173));
+        let found = find(&running, &listens(20, 5173), |_| false);
         assert_eq!(pids(&found), [20]);
         assert_eq!(found[0].listening, [5173]);
         assert_eq!(found[0].descendants, [running[2].id, running[3].id]);
@@ -198,16 +265,56 @@ mod tests {
     fn a_server_is_listed_apart_from_the_tool_that_ran_it() {
         // `npm run dev` (20) started the server (30).
         let running = [s(20, 2, 1, "node"), s(30, 3, 20, "node"), s(40, 4, 1, "python")];
-        assert_eq!(pids(&find(&running, &listens(30, 5173))), [30, 20, 40]);
+        assert_eq!(pids(&find(&running, &listens(30, 5173), |_| false)), [30, 20, 40]);
     }
 
     #[test]
     fn a_reused_id_is_not_the_parent() {
         // Process 20 is younger than the one that names it as its parent.
         let running = [s(20, 9, 1, "node"), s(30, 3, 20, "node")];
-        let found = find(&running, &HashMap::new());
+        let found = find(&running, &HashMap::new(), |_| false);
         assert_eq!(pids(&found), [30, 20]);
         assert!(found.iter().all(|s| s.descendants.is_empty()));
+    }
+
+    #[test]
+    fn a_server_of_its_own_is_listed_when_it_was_built_here() {
+        let running = [
+            s(20, 2, 1, "api"),
+            s(30, 3, 1, "editor"),
+            s(40, 4, 1, "quiet"),
+            s(50, 5, 1, "postgres"),
+        ];
+        let mut ports = listens(20, 8080);
+        ports.extend(listens(30, 9000));
+        ports.extend(listens(50, 5432));
+        let found = find(&running, &ports, |s| s.name != "editor");
+        assert_eq!(pids(&found), [20]);
+    }
+
+    #[test]
+    fn project_folders() {
+        const DISK: &str = r"\Device\HarddiskVolume3";
+        let with = |project: &'static str| {
+            move |path: &str| {
+                let has = |folder: &str, file: &str| {
+                    folder == format!("{DISK}{project}") && file == "Cargo.toml"
+                };
+                in_project(&format!("{DISK}{path}"), r"\users\me", has)
+            }
+        };
+        let built = with(r"\Users\me\code\api");
+        assert!(built(r"\Users\me\code\api\target\debug\api.exe"));
+        assert!(!built(r"\Users\me\code\other\api.exe"));
+        assert!(built(r"\Users\me\AppData\Local\Temp\go-build123\b001\exe\main.exe"));
+        // Installed programs, even when the home folder looks like a project.
+        let home = with(r"\Users\me");
+        assert!(!home(r"\Users\me\AppData\Local\Programs\Editor\editor.exe"));
+        assert!(!home(r"\Users\me\tools\tool.exe"));
+        assert!(!with(r"\Program Files\App")(r"\Program Files\App\app.exe"));
+        assert!(with(r"\Users\me\AppData\Local\Temp\x")(
+            r"\Users\me\AppData\Local\Temp\x\target\debug\x.exe"
+        ));
     }
 
     #[test]

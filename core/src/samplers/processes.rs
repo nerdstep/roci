@@ -106,6 +106,16 @@ pub fn image_path(pid: u32) -> Option<String> {
     (status >= 0 && len > 0).then(|| String::from_utf16_lossy(&path[..len]))
 }
 
+/// Without `C:`, `\\?\C:` or `\Device\HarddiskVolume3`, and lowercase.
+pub fn driveless(path: &str) -> String {
+    let path = path.to_lowercase();
+    let path = path.strip_prefix(r"\\?\").unwrap_or(&path);
+    if let Some(rest) = path.strip_prefix(r"\device\") {
+        return rest.find('\\').map_or(String::new(), |at| rest[at..].into());
+    }
+    path.split_once(':').map_or(path, |(_, rest)| rest).into()
+}
+
 pub fn sample() -> Result<Vec<Sample>> {
     // u64s, so the entries are aligned.
     let mut buffer = vec![0u64; 128 * 1024];

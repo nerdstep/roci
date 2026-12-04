@@ -259,7 +259,7 @@ fn age(id: Id) -> String {
 }
 
 fn describe(service: &services::Service) -> String {
-    let what = process::command_line(service.id).and_then(|c| services::label(&c));
+    let what = services::label_of(service);
     let folder = process::working_folder(service.id);
     let folder = folder.map_or_else(|| "?".into(), |f| f.display().to_string());
     let ports: Vec<String> = service.listening.iter().map(|p| format!(":{p}")).collect();
@@ -276,7 +276,7 @@ fn describe(service: &services::Service) -> String {
 }
 
 fn show_services() -> Result<()> {
-    let found = services::find(&processes::sample()?, &ports::sample()?);
+    let found = services::find(&processes::sample()?, &ports::sample()?, services::built_here);
     for service in &found {
         println!("{}", describe(service));
     }
@@ -286,7 +286,7 @@ fn show_services() -> Result<()> {
 
 fn stop(pid: u32, confirmed: bool) -> Result<()> {
     // Only what the list shows can be stopped.
-    let found = services::find(&processes::sample()?, &ports::sample()?);
+    let found = services::find(&processes::sample()?, &ports::sample()?, services::built_here);
     let service = found.iter().find(|s| s.id.pid == pid);
     let service = service.with_context(|| format!("{pid} isn't a dev service"))?;
     println!("{}", describe(service));

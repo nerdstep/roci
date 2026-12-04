@@ -212,7 +212,7 @@ Stopping a service:
 - Is immediate, so the service can't clean up. Databases are left off the list for that reason.
 - Checks the process's start time as well as its ID, because Windows reuses IDs.
 
-**Not covered yet:** servers compiled to their own program, such as a Rust or Go binary. Listing any program that listens from inside a project folder would catch them.
+**Servers compiled to their own program,** such as a Rust or Go binary, are listed when they listen on a port and their file is in a project folder: one with a `Cargo.toml`, `go.mod`, `.git` or the like above it. What `go run` builds counts too. The folder a program was started from isn't used, because `code .` starts an editor in a project. Their arguments are never shown, since they could be anything.
 
 **The port link is a theory.** An idle server holds only a port or two, and Windows has about 16,000 temporary ones. A service would have to leak connections to use them up. Port counts per process will show whether any do.
 
@@ -304,7 +304,7 @@ A console program, `probe`, that prints live readings. No UI and no database.
 - [x] Project set up from Tightbeam.
 - [x] Tray icon and start at login.
 - [x] Services screen, with a stop button that asks first.
-- [ ] Servers compiled to their own program.
+- [x] Servers compiled to their own program.
 - [x] CI passing. It only runs when started by hand until the repo is public, so run the checks in `README.md` before pushing.
 
 **Done when** it has been used for a week of normal development and lists everything it should.
