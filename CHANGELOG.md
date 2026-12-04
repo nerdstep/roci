@@ -4,6 +4,8 @@ Changes that people using ROCI will notice. Add a line under **Unreleased** as t
 
 ## Unreleased
 
+- Pointing at something in the sidebar now says what it's for. That helps most when the window is narrow and only shows icons.
+
 ## 0.1.0 (2026-12-03)
 
 The first release.

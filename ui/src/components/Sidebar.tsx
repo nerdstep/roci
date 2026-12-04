@@ -12,6 +12,7 @@ import {
 import type { ComponentType } from 'react'
 
 import type { Recordings } from '@/api'
+import { Hint } from '@/components/Hint'
 import { SettingsMenu } from '@/components/SettingsMenu'
 import { Button } from '@/components/ui/button'
 import { formatTime } from '@/lib/format'
@@ -25,14 +26,55 @@ export type Page =
   | 'watchdog'
   | 'help'
 
-const PAGES: { page: Page; title: string; icon: ComponentType<{ className?: string }> }[] = [
-  { page: 'monitor', title: 'Monitor', icon: Activity },
-  { page: 'recordings', title: 'Doors and corners', icon: DoorOpen },
-  { page: 'changes', title: 'What changed', icon: History },
-  { page: 'startup', title: 'Startup', icon: Rocket },
-  { page: 'services', title: 'Services', icon: Server },
-  { page: 'watchdog', title: 'Watchdog', icon: Eye },
-  { page: 'help', title: 'Get help', icon: LifeBuoy },
+const PAGES: {
+  page: Page
+  title: string
+  /** What the page is for. */
+  about: string
+  icon: ComponentType<{ className?: string }>
+}[] = [
+  {
+    page: 'monitor',
+    title: 'Monitor',
+    about: 'How busy your PC is right now, and which apps use it most.',
+    icon: Activity,
+  },
+  {
+    page: 'recordings',
+    title: 'Doors and corners',
+    about: 'Record your PC while it’s slow, and see the likely cause.',
+    icon: DoorOpen,
+  },
+  {
+    page: 'changes',
+    title: 'What changed',
+    about: 'Updates, drivers, programs and crashes of the last 30 days.',
+    icon: History,
+  },
+  {
+    page: 'startup',
+    title: 'Startup',
+    about: 'What starts with Windows, and what each app costs.',
+    icon: Rocket,
+  },
+  {
+    page: 'services',
+    title: 'Services',
+    about: 'Dev servers and tools that are running, and a way to stop them.',
+    icon: Server,
+  },
+  {
+    page: 'watchdog',
+    title: 'Watchdog',
+    about: 'Settings, drives and limits that ROCI keeps an eye on.',
+    icon: Eye,
+  },
+  {
+    page: 'help',
+    title: 'Get help',
+    about: 'Make a report to send to someone who can help.',
+    icon: LifeBuoy,
+  },
 ]
 
 const ROW =
@@ -71,23 +113,23 @@ export function Sidebar({
         <span className="hidden wide:inline">ROCI</span>
       </p>
       <nav className="flex flex-col gap-1">
-        {PAGES.map(({ page: p, title, icon: Icon }) => (
-          <button
-            key={p}
-            type="button"
-            title={attention[p] ?? title}
-            aria-current={p === page ? 'page' : undefined}
-            onClick={() => onPage(p)}
-            className={ROW}
-          >
-            <Icon className={`size-5 shrink-0 ${p === page ? 'text-primary' : ''}`} />
-            <span className="sr-only wide:not-sr-only wide:truncate">{title}</span>
-            {attention[p] && (
-              <span className="absolute top-2 right-2 size-2 rounded-full bg-warning wide:top-4">
-                <span className="sr-only">{attention[p]}</span>
-              </span>
-            )}
-          </button>
+        {PAGES.map(({ page: p, title, about, icon: Icon }) => (
+          <Hint key={p} title={title} about={about} warning={attention[p]}>
+            <button
+              type="button"
+              aria-current={p === page ? 'page' : undefined}
+              onClick={() => onPage(p)}
+              className={ROW}
+            >
+              <Icon className={`size-5 shrink-0 ${p === page ? 'text-primary' : ''}`} />
+              <span className="sr-only wide:not-sr-only wide:truncate">{title}</span>
+              {attention[p] && (
+                <span className="absolute top-2 right-2 size-2 rounded-full bg-warning wide:top-4">
+                  <span className="sr-only">{attention[p]}</span>
+                </span>
+              )}
+            </button>
+          </Hint>
         ))}
       </nav>
       <div className="mt-auto flex flex-col gap-2">
@@ -97,30 +139,30 @@ export function Sidebar({
               <span className="size-2 rounded-full bg-success" />
               <span className="hidden wide:inline">Recording {formatTime(running.ms)}</span>
             </span>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              title="Stop recording"
-              aria-label="Stop recording"
-              onClick={onStop}
-            >
-              <Square />
-            </Button>
+            <Hint title="Stop recording" about="Ends it now. What it has so far is kept.">
+              <Button variant="ghost" size="icon-xs" aria-label="Stop recording" onClick={onStop}>
+                <Square />
+              </Button>
+            </Hint>
           </div>
         )}
         <SettingsMenu className={ROW} run={run} onUpdate={onUpdate} />
-        <Button
-          disabled={running?.looking}
-          onClick={onLagging}
+        <Hint
           title="It’s lagging now"
-          aria-label="It’s lagging now"
-          className="h-10 w-full px-0"
+          about="Press this while your PC is slow. ROCI watches for a minute and names the likely cause."
         >
-          <Siren />
-          <span className="hidden wide:inline">
-            {running?.looking ? 'Looking…' : 'It’s lagging now'}
-          </span>
-        </Button>
+          <Button
+            disabled={running?.looking}
+            onClick={onLagging}
+            aria-label="It’s lagging now"
+            className="h-10 w-full px-0"
+          >
+            <Siren />
+            <span className="hidden wide:inline">
+              {running?.looking ? 'Looking…' : 'It’s lagging now'}
+            </span>
+          </Button>
+        </Hint>
       </div>
     </aside>
   )

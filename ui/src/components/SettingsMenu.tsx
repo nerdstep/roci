@@ -3,6 +3,7 @@ import { Settings } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '@/api'
+import { Hint } from '@/components/Hint'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -58,10 +59,12 @@ export function SettingsMenu({
 
   return (
     <DropdownMenu onOpenChange={(open) => open && void run(load)}>
-      <DropdownMenuTrigger className={className} title="Settings">
-        <Settings className="size-5 shrink-0" />
-        <span className="sr-only wide:not-sr-only">Settings</span>
-      </DropdownMenuTrigger>
+      <Hint title="Settings" about="Start at login, updates, and quitting ROCI.">
+        <DropdownMenuTrigger className={className}>
+          <Settings className="size-5 shrink-0" />
+          <span className="sr-only wide:not-sr-only">Settings</span>
+        </DropdownMenuTrigger>
+      </Hint>
       <DropdownMenuContent side="top" className="w-52">
         <DropdownMenuCheckboxItem
           checked={startsAtLogin ?? false}
