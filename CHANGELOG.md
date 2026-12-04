@@ -4,6 +4,8 @@ Changes that people using ROCI will notice. Add a line under **Unreleased** as t
 
 ## Unreleased
 
+## 0.1.0 (2026-12-03)
+
 The first release.
 
 - **Monitor:** how busy the CPU, GPU, memory, disk and network are, and the apps that use them most.
