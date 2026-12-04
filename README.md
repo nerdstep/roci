@@ -74,7 +74,7 @@ bun run check; bun run test
 cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test
 ```
 
-oxlint stays at 1.94.0, because newer versions don't work with the version of the TypeScript rules used here.
+oxlint runs its type-aware rules through tsrs, so update the two together.
 
 ## Release it
 
