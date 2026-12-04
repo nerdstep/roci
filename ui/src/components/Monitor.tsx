@@ -42,9 +42,33 @@ export function Monitor({
 }
 
 /** One word for all drives, if any of them says. */
-function healthOf(drives: Drive[]): string | null {
-  if (drives.some((d) => d.healthy === false)) return 'Needs attention'
-  return drives.some((d) => d.healthy) ? 'Healthy' : null
+function Health({ drives }: { drives: Drive[] }) {
+  if (drives.some((d) => d.healthy === false)) return <Badge tone="warning">Needs attention</Badge>
+  return drives.some((d) => d.healthy) && <Badge tone="success">Healthy</Badge>
+}
+
+/** Below these, in percent, Wi-Fi gets slower, and then unreliable. */
+const FAIR_SIGNAL = 60
+const WEAK_SIGNAL = 40
+
+function Signal({ percent }: { percent: number }) {
+  const weak = percent < WEAK_SIGNAL
+  return (
+    <Badge tone={weak ? 'warning' : percent < FAIR_SIGNAL ? 'muted' : 'success'}>
+      {weak ? 'Weak signal' : 'Signal'} {percent}%
+    </Badge>
+  )
+}
+
+const TONES = { success: 'bg-success', warning: 'bg-warning', muted: 'bg-muted-foreground' }
+
+function Badge({ tone, children }: { tone: keyof typeof TONES; children: ReactNode }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+      <span className={`size-1.5 rounded-full ${TONES[tone]}`} aria-hidden />
+      {children}
+    </span>
+  )
 }
 
 function Meters({
@@ -59,7 +83,6 @@ function Meters({
   drives: Drive[]
 }) {
   const { gpu, drive } = now
-  const health = healthOf(drives)
   return (
     <div className="grid grid-cols-6 gap-4">
       <Card title="CPU" wide>
@@ -116,7 +139,7 @@ function Meters({
           ]}
         />
       </Card>
-      <Card title="Disk">
+      <Card title="Disk" badge={<Health drives={drives} />}>
         <Centered>
           <Gauge label="Disk" share={now.disk} limits={DISK} caption="Active" />
         </Centered>
@@ -124,7 +147,6 @@ function Meters({
           facts={[
             ['Speed', formatRate(now.disk_kb)],
             ['Response', `${now.disk_ms.toFixed(1)} ms`],
-            ...(health ? [['Health', health] as const] : []),
             ...(drive
               ? [
                   [
@@ -136,7 +158,10 @@ function Meters({
           ]}
         />
       </Card>
-      <Card title="Network">
+      <Card
+        title="Network"
+        badge={typeof wifi?.signal === 'number' && <Signal percent={wifi.signal} />}
+      >
         <div className="flex flex-1 flex-col justify-center gap-2">
           <Rate icon={<ArrowUp aria-label="Up" />} kb={now.sent_kb} />
           <Rate icon={<ArrowDown aria-label="Down" />} kb={now.received_kb} />
@@ -158,12 +183,26 @@ function Meters({
   )
 }
 
-function Card({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {
+function Card({
+  title,
+  badge,
+  wide,
+  children,
+}: {
+  title: string
+  /** In the top right corner. */
+  badge?: ReactNode
+  wide?: boolean
+  children: ReactNode
+}) {
   return (
     <section
       className={`flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 ${wide ? 'col-span-3' : 'col-span-2'}`}
     >
-      <h2 className="font-medium">{title}</h2>
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <h2 className="font-medium">{title}</h2>
+        {badge}
+      </div>
       {children}
     </section>
   )

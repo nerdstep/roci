@@ -45,6 +45,8 @@ pub struct SettingInfo {
     worse: bool,
     /// A better value that it could have.
     possible: Option<String>,
+    /// Wi-Fi's signal strength, in percent.
+    signal: Option<u32>,
 }
 
 impl Watch {
@@ -143,6 +145,7 @@ pub fn list_settings(app: AppHandle, watch: State<Watch>) -> Vec<SettingInfo> {
             normal: s.normal.to_string(),
             worse: s.worse,
             possible,
+            signal: wifi.as_ref().filter(|_| display.is_none()).map(|w| w.signal),
         }
     });
     info.collect()

@@ -46,7 +46,7 @@ pub fn show_main(app: &AppHandle) {
 
 /// Enough for the Monitor page without scrolling, or what the screen has room for.
 fn size(app: &AppHandle) -> (f64, f64) {
-    const WANTED: (f64, f64) = (1040.0, 904.0);
+    const WANTED: (f64, f64) = (1040.0, 880.0);
     /// The title bar, and a little space.
     const AROUND: f64 = 48.0;
     let Ok(Some(screen)) = app.primary_monitor() else { return WANTED };

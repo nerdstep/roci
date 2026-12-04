@@ -34,6 +34,8 @@ export interface Setting {
   worse: boolean
   /** A better value that it could have. */
   possible: string | null
+  /** Wi-Fi's signal strength, in percent. */
+  signal: number | null
 }
 
 /** A drive built into the PC. */
