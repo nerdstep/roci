@@ -109,8 +109,9 @@
   * {
     @apply border-border outline-ring/50;
   }
-  /* Pointer cursor on buttons, as `shadcn init --pointer` sets up. */
+  /* Pointer cursor on everything that can be clicked. Menu items set their own. */
   button:not(:disabled),
+  select:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
