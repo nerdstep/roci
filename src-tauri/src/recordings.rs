@@ -19,9 +19,8 @@ use roci_core::{
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
-use tauri_plugin_notification::NotificationExt;
 
-use crate::{desktop, watchdog::Watch};
+use crate::{desktop, notify, watchdog::Watch};
 
 /// How long a recording started from the tray lasts.
 pub const USUAL_MINUTES: u64 = 60;
@@ -247,7 +246,7 @@ fn record(
                 looks.push(std::thread::spawn(move || {
                     let zones = app.state::<Recordings>().look(id);
                     if let Some(zone) = zones.iter().find(|z| z.mark_ms == Some(mark)) {
-                        notify(&app, &zone.findings);
+                        tell(&app, &zone.findings);
                     }
                 }));
             }
@@ -266,20 +265,14 @@ fn record(
     recordings.state.lock().unwrap().running = None;
 }
 
-fn notify(app: &AppHandle, findings: &[Finding]) {
-    let (title, body) = match findings {
-        [first, ..] => {
-            let sure = if first.likely { "Likely" } else { "Possibly" };
-            (format!("{sure}: {}", first.title), format!("{} {}", first.evidence, first.next))
-        }
-        [] => (
-            "Nothing stood out".into(),
-            "ROCI saw no reason for the lag. Its window shows what it measured.".into(),
-        ),
+fn tell(app: &AppHandle, findings: &[Finding]) {
+    let Some(first) = findings.first() else {
+        let body = "ROCI saw no reason for the lag. Its window shows what it measured.";
+        return notify::show(app, "Nothing stood out", body);
     };
-    if let Err(e) = app.notification().builder().title(title).body(body).show() {
-        eprintln!("notification failed: {e}");
-    }
+    let sure = if first.likely { "Likely" } else { "Possibly" };
+    let body = format!("{} {}", first.evidence, first.next);
+    notify::alert(app, format!("{sure}: {}", first.title), body);
 }
 
 fn text(e: anyhow::Error) -> String {

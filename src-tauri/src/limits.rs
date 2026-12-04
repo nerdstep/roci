@@ -17,11 +17,10 @@ use roci_core::{
 };
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tauri_plugin_notification::NotificationExt;
 
 use crate::{
     desktop::{self, Attention},
-    store,
+    notify, store,
 };
 
 const FILE: &str = "running-low.json";
@@ -125,9 +124,7 @@ impl RunningLow {
             known.ports = now.used;
         });
         for (title, body) in alerts {
-            if let Err(e) = app.notification().builder().title(title).body(body).show() {
-                eprintln!("notification failed: {e}");
-            }
+            notify::alert(app, title, body);
         }
         now.used >= MANY_PORTS
     }

@@ -4,6 +4,7 @@ pub mod attention;
 pub mod clock;
 mod counters;
 pub mod display;
+pub mod events;
 pub mod gpu;
 pub mod health;
 pub mod memory;

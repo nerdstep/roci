@@ -178,7 +178,22 @@ export interface StartupApp {
   } | null
 }
 
+/** Something that changed on the PC, or went wrong. */
+export interface Change {
+  /** Milliseconds since 1970. */
+  at: number
+  /** `failure` is about Windows or the whole PC, and `alert` is one of ROCI's own. */
+  kind: 'windows' | 'driver' | 'program' | 'crash' | 'freeze' | 'failure' | 'alert'
+  title: string
+  /** Who made the program or driver. */
+  maker: string | null
+  /** What ROCI said, for its own alerts. */
+  detail: string | null
+}
+
 export const api = {
+  /** The last 30 days, the newest first. */
+  listChanges: () => invoke<Change[]>('list_changes'),
   startsAtLogin: () => invoke<boolean>('starts_at_login'),
   /** Returns what's really set afterwards. */
   setStartsAtLogin: (on: boolean) => invoke<boolean>('set_starts_at_login', { on }),

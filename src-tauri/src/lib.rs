@@ -1,8 +1,10 @@
 mod busy;
+mod changes;
 mod desktop;
 mod disks;
 mod limits;
 mod monitor;
+mod notify;
 mod recordings;
 mod services;
 mod startup;
@@ -16,6 +18,7 @@ use desktop::MINIMIZED_ARG;
 use disks::Drives;
 use limits::RunningLow;
 use monitor::Monitor;
+use notify::Alerts;
 use recordings::Recordings;
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
@@ -51,6 +54,7 @@ pub fn run() {
             busy::list_busy,
             busy::ignore_app,
             busy::stop_ignoring_app,
+            changes::list_changes,
             desktop::starts_at_login,
             desktop::set_starts_at_login,
             desktop::quit,
@@ -79,6 +83,7 @@ pub fn run() {
                 None => app.path().app_data_dir()?,
             };
             fs::create_dir_all(&folder)?;
+            app.manage(Alerts::new(&folder));
             app.manage(Watch::new(&folder));
             app.manage(BusyApps::new(&folder));
             app.manage(Drives::new(&folder));

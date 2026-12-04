@@ -13,11 +13,10 @@ use roci_core::{
 };
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tauri_plugin_notification::NotificationExt;
 
 use crate::{
     desktop::{self, Attention},
-    services, store,
+    notify, services, store,
 };
 
 const FILE: &str = "ignored-apps.json";
@@ -106,9 +105,7 @@ fn notify(app: &AppHandle, alert: &Alert) {
         cores(alert.cores),
         alert.ms / 60_000,
     );
-    if let Err(e) = app.notification().builder().title(title).body(body).show() {
-        eprintln!("notification failed: {e}");
-    }
+    notify::alert(app, title, body);
 }
 
 /// The apps that have been busy for a while, as of the last check.

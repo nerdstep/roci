@@ -12,11 +12,10 @@ use roci_core::{
 };
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tauri_plugin_notification::NotificationExt;
 
 use crate::{
     desktop::{self, Attention},
-    store,
+    notify, store,
 };
 
 const FILE: &str = "drive-problems.json";
@@ -83,9 +82,7 @@ impl Drives {
 fn notify(app: &AppHandle, alert: &Alert) {
     let title = format!("{} needs attention", alert.name);
     let body = alert.problems.join(" ");
-    if let Err(e) = app.notification().builder().title(title).body(body).show() {
-        eprintln!("notification failed: {e}");
-    }
+    notify::alert(app, title, body);
 }
 
 fn describe(report: &Report) -> String {

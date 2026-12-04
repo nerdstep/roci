@@ -30,7 +30,7 @@ A sixth need came from everyday work: coding agents start dev servers and tools,
 4. **Recording, on demand:** start it to troubleshoot, and stop it when you're done. Nothing is recorded otherwise.
 5. **"It's lagging now":** marks the moment in a recording, or starts a short one, then ranks likely causes.
 
-**Later:** a "what changed?" timeline, and a button to stop a stuck app.
+**Later:** a button to stop a stuck app.
 
 **Not planned:**
 
@@ -96,10 +96,11 @@ samplers ──> engine ──> files (recordings)
 
 ### The window
 
-A sidebar with five pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at. Settings, above the button, is a small menu for ROCI itself: start at login and quit, the same as in the tray menu.
+A sidebar with six pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at. Settings, above the button, is a small menu for ROCI itself: start at login and quit, the same as in the tray menu.
 
 - **Monitor:** what the PC is doing now, with the last minute of it, and the top apps.
 - **Doors and corners:** recordings and their findings.
+- **What changed:** the last 30 days on this PC.
 - **Startup:** the apps that start at sign-in, and their cost since.
 - **Services:** dev servers and tools.
 - **Watchdog:** the settings of the PC, the health of its drives and what can run out, which ROCI keeps an eye on. It isn't called Settings, because that would sound like ROCI's own.
@@ -109,6 +110,27 @@ The Monitor page measures once a second, only while the window is open, with the
 **Network use per app** comes from the byte counts that Windows keeps to estimate energy use (`NtQueryInformationProcess`, class 76). They aren't documented, don't include traffic within the PC, and can only be read for programs running as the same user. When at least a fifth of the traffic is from programs that can't be read, such as backup services, the table shows it as "System programs" while sorted by network. Reading those too would take admin rights.
 
 Temperatures and fans aren't shown. The CPU's temperature and the case fans take a driver with admin rights, and polling those sensors can itself cause stutter. The GPU's temperature and fan are easy to read (`D3DKMTQueryAdapterInfo`), if they're wanted later.
+
+### What changed
+
+"It was fine last week" usually has an answer in what was installed since. The page reads it when it's opened, and nothing runs in the background.
+
+| What | From |
+| --- | --- |
+| Windows updates, and drivers that came with them | System log, WindowsUpdateClient 19 |
+| Programs and drivers installed or updated | When their entry in the list of installed programs was last written |
+| App crashes and freezes | Application log, 1000 and 1002 |
+| Windows crashes, power cuts and graphics driver crashes | System log, 41 and 4101 |
+| ROCI's own alerts | `alerts.json`, kept for 30 days |
+
+**Most of it is left out on purpose.** On one PC, Windows logged about 230 updates in 30 days, of which 171 were Store apps and 58 virus definitions. Device and service logs repeat the same entries. What's left is about 20 lines a month.
+
+- What one maker installed on one day is one line, led by the driver if there's one.
+- All crashes of an app are one line, at the first, to show what came before it.
+- The date in a program's entry is often missing. The time the entry was written was the same day in every case that had both, and has the time too.
+- If a dozen entries were written in the same minute, something went over the whole list, such as a new version of Windows, so they're left out.
+
+**Known limits:** Windows only keeps the latest update of each program, and nothing about programs that were removed. Drivers installed without a program or Windows Update aren't seen.
 
 ### Startup apps
 
@@ -273,7 +295,7 @@ When none fits, it says that nothing stood out, and shows what it measured. Apar
 
 ### Storage and privacy
 
-- Normal settings and ignored apps are in small JSON files in the app's data folder. Each recording is a text file with a line of JSON per second, written as it happens, so a crash loses at most the last line.
+- Normal settings, ignored apps and the alerts of the last 30 days are in small JSON files in the app's data folder. Each recording is a text file with a line of JSON per second, written as it happens, so a crash loses at most the last line.
 - Nothing is saved unless a recording is on, apart from settings. Recordings stay until deleted.
 - Only the busiest processes are stored for each sample, not all 300 or so.
 - **Mouse:** timing and distance only, never cursor positions or clicks. The keyboard is never read.
@@ -353,7 +375,7 @@ This is version 1.
 
 - [x] Live view: CPU, GPU, memory, disk and network, with the top apps.
 - [ ] Charts of a recording, with findings marked on them.
-- [ ] "What changed?": driver installs, Windows updates and app installs, read from Windows' own logs.
+- [x] What changed: Windows updates, drivers, programs and crashes, read from what Windows keeps anyway.
 - [ ] Compare two recordings, to see whether a fix helped.
 - [ ] Stop a stuck app from its finding, after confirming.
 

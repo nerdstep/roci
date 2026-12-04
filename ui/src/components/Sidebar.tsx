@@ -1,4 +1,4 @@
-import { Activity, DoorOpen, Eye, Rocket, Server, Siren, Square } from 'lucide-react'
+import { Activity, DoorOpen, Eye, History, Rocket, Server, Siren, Square } from 'lucide-react'
 import type { ComponentType } from 'react'
 
 import type { Recordings } from '@/api'
@@ -6,11 +6,12 @@ import { SettingsMenu } from '@/components/SettingsMenu'
 import { Button } from '@/components/ui/button'
 import { formatTime } from '@/lib/format'
 
-export type Page = 'monitor' | 'recordings' | 'startup' | 'services' | 'watchdog'
+export type Page = 'monitor' | 'recordings' | 'changes' | 'startup' | 'services' | 'watchdog'
 
 const PAGES: { page: Page; title: string; icon: ComponentType<{ className?: string }> }[] = [
   { page: 'monitor', title: 'Monitor', icon: Activity },
   { page: 'recordings', title: 'Doors and corners', icon: DoorOpen },
+  { page: 'changes', title: 'What changed', icon: History },
   { page: 'startup', title: 'Startup', icon: Rocket },
   { page: 'services', title: 'Services', icon: Server },
   { page: 'watchdog', title: 'Watchdog', icon: Eye },

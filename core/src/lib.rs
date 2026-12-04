@@ -6,6 +6,7 @@
 //! together, and `recording` is the file. `process` looks into, and stops, one process at a time.
 
 pub mod busy;
+pub mod changes;
 pub mod disks;
 pub mod findings;
 pub mod limits;

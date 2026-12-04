@@ -20,11 +20,10 @@ use roci_core::{
 };
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tauri_plugin_notification::NotificationExt;
 
 use crate::{
     desktop::{self, Attention},
-    store,
+    notify, store,
 };
 
 const FILE: &str = "normal-settings.json";
@@ -139,9 +138,7 @@ fn notify(app: &AppHandle, alert: &Alert) {
             format!("It’s usually set to {normal}. Change it back in Settings > System > Power."),
         ),
     };
-    if let Err(e) = app.notification().builder().title(title).body(body).show() {
-        eprintln!("notification failed: {e}");
-    }
+    notify::alert(app, title, body);
 }
 
 /// The watched settings as they are right now.
