@@ -96,7 +96,7 @@ samplers ──> engine ──> files (recordings)
 
 ### The window
 
-A sidebar with five pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at.
+A sidebar with five pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at. Settings, above the button, is a small menu for ROCI itself: start at login and quit, the same as in the tray menu.
 
 - **Monitor:** what the PC is doing now, with the last minute of it, and the top apps.
 - **Doors and corners:** recordings and their findings.

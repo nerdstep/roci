@@ -30,13 +30,16 @@ export function App() {
   const settings = usePoll(api.listSettings)
   const [failed, setFailed] = useState<string | null>(null)
 
-  const record = async (act: () => Promise<void>) => {
+  const run = async (act: () => Promise<void>) => {
     setFailed(null)
     try {
       await act()
     } catch (e) {
       setFailed(String(e))
     }
+  }
+  const record = async (act: () => Promise<void>) => {
+    await run(act)
     await recordings.refresh()
   }
 
@@ -60,6 +63,7 @@ export function App() {
           setPage('recordings')
           void record(api.laggingNow)
         }}
+        run={run}
         onStop={() => void record(api.stopRecording)}
       />
       {/* A new one for each page, so it starts at the top. */}

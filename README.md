@@ -26,7 +26,7 @@ bun run tauri dev               # the app, reloading as you edit
 bun run tauri build --no-bundle # target/release/roci.exe
 ```
 
-Closing the window leaves ROCI in the tray. Quit from the tray icon's menu.
+Closing the window leaves ROCI in the tray. Quit from Settings in the window, or the tray icon's menu. Both can also make it start at login.
 
 To run a test copy next to your own, set `ROCI_DATA_DIR` to an empty folder first.
 

@@ -145,6 +145,10 @@ export interface StartupApp {
 }
 
 export const api = {
+  startsAtLogin: () => invoke<boolean>('starts_at_login'),
+  /** Returns what's really set afterwards. */
+  setStartsAtLogin: (on: boolean) => invoke<boolean>('set_starts_at_login', { on }),
+  quit: () => invoke<void>('quit'),
   listStartup: () => invoke<StartupApp[]>('list_startup'),
   /** Opens a web search about it in the browser. */
   searchStartupApp: (key: string) => invoke<void>('search_startup_app', { key }),

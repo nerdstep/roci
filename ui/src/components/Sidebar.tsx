@@ -2,6 +2,7 @@ import { Activity, DoorOpen, Eye, Rocket, Server, Siren, Square } from 'lucide-r
 import type { ComponentType } from 'react'
 
 import type { Recordings } from '@/api'
+import { SettingsMenu } from '@/components/SettingsMenu'
 import { Button } from '@/components/ui/button'
 import { formatTime } from '@/lib/format'
 
@@ -15,6 +16,9 @@ const PAGES: { page: Page; title: string; icon: ComponentType<{ className?: stri
   { page: 'watchdog', title: 'Watchdog', icon: Eye },
 ]
 
+const ROW =
+  'relative flex h-10 items-center gap-3 rounded-lg px-2.5 text-sm font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-muted aria-[current]:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground'
+
 /**
  * The pages, and "It's lagging now" within reach of all of them. Only icons when there's
  * little room.
@@ -25,6 +29,7 @@ export function Sidebar({
   attention,
   running,
   onLagging,
+  run,
   onStop,
 }: {
   page: Page
@@ -33,6 +38,8 @@ export function Sidebar({
   attention: Partial<Record<Page, string>>
   running: Recordings['running']
   onLagging: () => void
+  /** Does something, and shows what went wrong if it fails. */
+  run: (act: () => Promise<void>) => Promise<void>
   onStop: () => void
 }) {
   return (
@@ -49,7 +56,7 @@ export function Sidebar({
             title={attention[p] ?? title}
             aria-current={p === page ? 'page' : undefined}
             onClick={() => onPage(p)}
-            className="relative flex h-10 items-center gap-3 rounded-lg px-2.5 text-sm font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-muted aria-[current]:text-foreground"
+            className={ROW}
           >
             <Icon className={`size-5 shrink-0 ${p === page ? 'text-primary' : ''}`} />
             <span className="sr-only wide:not-sr-only wide:truncate">{title}</span>
@@ -79,6 +86,7 @@ export function Sidebar({
             </Button>
           </div>
         )}
+        <SettingsMenu className={ROW} run={run} />
         <Button
           disabled={running?.looking}
           onClick={onLagging}

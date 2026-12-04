@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use tauri::{
     AppHandle, Manager, WebviewUrl, WebviewWindowBuilder,
     image::Image,
@@ -62,6 +62,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         starts_at_login,
         None::<&str>,
     )?;
+    app.manage(LoginItem(login.clone()));
     let lagging = MenuItem::with_id(app, "lagging", "It's lagging now", true, None::<&str>)?;
     let record = MenuItem::with_id(app, "record", START, true, None::<&str>)?;
     app.manage(RecordItem(record.clone()));
@@ -86,7 +87,11 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
                 recordings.start(app, USUAL_MINUTES * 60_000, false)
             }),
-            "login" => toggle_login(app, &login),
+            // The click has already changed the check mark.
+            "login" => {
+                let on = login.is_checked().unwrap_or(false);
+                in_background(app, move |app| set_login(app, on).map(drop));
+            }
             "quit" => app.exit(0),
             _ => {}
         })
@@ -107,8 +112,8 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Changing the tray from its own event handler's thread while another does the same could
-/// leave both waiting.
+/// Menu events arrive on the main thread. Other threads need that one to change the tray, so
+/// it mustn't wait for them.
 fn in_background(app: &AppHandle, act: impl FnOnce(&AppHandle) -> Result<()> + Send + 'static) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -128,17 +133,32 @@ pub fn show_recording(app: &AppHandle, recording: bool) {
     show_alerting(app, Attention::Recording, recording);
 }
 
-/// The click has already changed the check mark. Afterwards it shows what's really set.
-fn toggle_login(app: &AppHandle, item: &CheckMenuItem<tauri::Wry>) {
+/// The tray menu's "Start at login".
+struct LoginItem(CheckMenuItem<tauri::Wry>);
+
+/// Says what's really set afterwards, and so does the tray menu.
+fn set_login(app: &AppHandle, on: bool) -> Result<bool> {
     let autolaunch = app.autolaunch();
-    let result = match item.is_checked() {
-        Ok(true) => autolaunch.enable(),
-        _ => autolaunch.disable(),
-    };
-    if let Err(e) = result {
-        eprintln!("changing start at login failed: {e}");
-    }
-    let _ = item.set_checked(autolaunch.is_enabled().unwrap_or(false));
+    let result = if on { autolaunch.enable() } else { autolaunch.disable() };
+    let now = autolaunch.is_enabled().unwrap_or(false);
+    let _ = app.state::<LoginItem>().0.set_checked(now);
+    result.context("changing start at login failed")?;
+    Ok(now)
+}
+
+#[tauri::command(async)]
+pub fn starts_at_login(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn set_starts_at_login(app: AppHandle, on: bool) -> Result<bool, String> {
+    set_login(&app, on).map_err(|e| format!("{e:#}"))
+}
+
+#[tauri::command]
+pub fn quit(app: AppHandle) {
+    app.exit(0);
 }
 
 /// What the dot on the tray icon can be about.
