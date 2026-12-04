@@ -10,12 +10,13 @@ mod report;
 mod services;
 mod startup;
 mod store;
+mod updates;
 mod watchdog;
 
 use std::{fs, path::PathBuf, time::Duration};
 
 use busy::BusyApps;
-use desktop::MINIMIZED_ARG;
+use desktop::{MINIMIZED_ARG, starts_open};
 use disks::Drives;
 use limits::RunningLow;
 use monitor::Monitor;
@@ -24,6 +25,7 @@ use recordings::Recordings;
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_window_state::StateFlags;
+use updates::Updates;
 use watchdog::Watch;
 
 /// How often to look at the settings and for busy apps.
@@ -51,6 +53,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![MINIMIZED_ARG])))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             busy::list_busy,
             busy::ignore_app,
@@ -73,6 +76,11 @@ pub fn run() {
             startup::list_startup,
             startup::search_startup_app,
             startup::open_startup_settings,
+            updates::get_updates,
+            updates::set_auto_updates,
+            updates::check_for_updates,
+            updates::install_update,
+            updates::open_release,
             watchdog::list_settings,
             watchdog::accept_setting,
             watchdog::open_setting,
@@ -95,6 +103,7 @@ pub fn run() {
             app.manage(Recordings::new(&folder)?);
             app.manage(Monitor::default());
             app.manage(report::Latest::default());
+            app.manage(Updates::new(&folder));
             desktop::setup_tray(app.handle())?;
             let handle = app.handle().clone();
             std::thread::Builder::new().name("watching".into()).spawn(move || {
@@ -111,8 +120,9 @@ pub fn run() {
                     }
                 }
             })?;
+            updates::start(app.handle())?;
             // Started at login, it stays in the tray.
-            if !std::env::args().any(|a| a == MINIMIZED_ARG) {
+            if starts_open(std::env::args().collect::<Vec<_>>().into_iter()) {
                 desktop::show_main(app.handle());
             }
             Ok(())

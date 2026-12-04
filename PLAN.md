@@ -143,6 +143,17 @@ Helping someone with their PC from far away starts with a lot of questions. The 
 - **It goes on the desktop** and opens, so it can be read before it's sent. ROCI never sends it.
 - **Left out:** user name, file names and paths, network names, addresses and serial numbers. Program names are in it, since it's of little use without them.
 
+### Updates
+
+`updates.rs` checks GitHub Releases a minute after ROCI starts and then every 6 hours, downloads a new version and checks its signature against the key in `tauri.conf.json`.
+
+- **With the window closed and nothing recording,** it installs and comes back in the tray.
+- **With the window open,** a bar offers to update, and ROCI comes back with the window.
+- **Only an installed copy updates,** which it knows by the uninstaller next to it. A build in a project folder stays as it is.
+- **It can be turned off,** since it's the only connection that ROCI makes by itself.
+
+It costs about 1 MB in the installer and 2 to 4 MB in the program on disk, nearly all for a secure connection, and nothing measurable while running.
+
 ### Startup apps
 
 Many PCs are slow because of what starts with them, and people can't tell what an entry is, what it costs or whether they need it.
@@ -337,7 +348,7 @@ Copy the code rather than sharing a library. The overlap is mostly setup, and th
 | `db.rs`: opening, migrations, settings table | Leave. Files turned out to be enough |
 | `idle.rs`: `idle_for()` | Done, in `samplers/attention.rs` |
 | `.github/workflows/ci.yml` | Adapt: Windows only for Rust |
-| `updates.rs`, `UpdateBar.tsx`, `release.yml`, `release.ps1` | Later, if it's shared with anyone. It needs its own signing key |
+| `updates.rs`, `UpdateBar.tsx`, `release.yml`, `release.ps1` | Done, with its own signing key. It also updates by itself in the tray |
 | `chat.rs`, `entry.rs`, `net.rs`, `files.rs`, iroh, the Mac scripts | Leave |
 
 Three things must change from day one so both apps can run side by side: the app identifier, the dev server port (Tightbeam uses 1420 with `strictPort`) and the data folder variable.
@@ -366,7 +377,7 @@ A console program, `probe`, that prints live readings. No UI and no database.
 - [x] Tray icon and start at login.
 - [x] Services screen, with a stop button that asks first.
 - [x] Servers compiled to their own program.
-- [x] CI passing. It only runs when started by hand until the repo is public, so run the checks in `README.md` before pushing.
+- [x] CI passing, on pushes to main and pull requests.
 
 **Done when** it has been used for a week of normal development and lists everything it should.
 
@@ -415,9 +426,8 @@ ROCI has no switches of its own for these. Windows already has them, with the sa
 ## Decisions
 
 - **ROCI stays lean.** It mustn't become the kind of app it's meant to find. Before adding something, ask whether Windows already does it, whether it has to run in the background, and what it adds to the program's size and memory. Measure the last two.
-- **The repo starts private and is meant to go public.** Write docs and commits for strangers from the start. Recordings from real PCs stay out of the repo, and test data is made up or scrubbed.
+- **The repo is public, under the MIT license.** Write docs and commits for strangers. Recordings from real PCs stay out of the repo, and test data is made up or scrubbed.
 - **Recording is on demand.** It's for troubleshooting, so it's never on by default.
 - **Recordings are files, not a database.** Each is written once, from start to end, and always read as a whole. Deleting one is deleting a file.
 - **Nothing is closed automatically,** in any version. Version 1 only notifies about stuck apps, and stops services when asked.
-- **CI is manual while the repo is private,** to save Actions minutes. Turn it on for pushes and pull requests when it goes public.
-- **Still open: the license.** Choose one before the repo goes public.
+- **Updates install by themselves while the window is closed.** ROCI mostly lives in the tray, where an offer to restart would never be seen. If an update fails, it isn't tried again by itself for a day, so a broken one can't keep restarting ROCI.

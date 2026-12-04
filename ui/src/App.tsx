@@ -10,6 +10,7 @@ import { Recordings } from './components/Recordings'
 import { Services } from './components/Services'
 import { Sidebar, type Page } from './components/Sidebar'
 import { Startup } from './components/Startup'
+import { UpdateBar } from './components/UpdateBar'
 import { Watchdog } from './components/Watchdog'
 import { useMonitor } from './lib/history'
 import { usePoll } from './lib/poll'
@@ -24,6 +25,9 @@ const TITLES: Record<Page, string> = {
   help: 'Get help',
 }
 
+/** How often to see whether an update has downloaded. */
+const UPDATES_MS = 30_000
+
 export function App() {
   const [page, setPage] = useState<Page>('monitor')
   // Here rather than in the pages, so the sidebar can say where to look and the last minute
@@ -34,6 +38,7 @@ export function App() {
   const settings = usePoll(api.listSettings)
   const drives = usePoll(api.listDrives)
   const limits = usePoll(api.listLimits)
+  const updates = usePoll(api.getUpdates, UPDATES_MS)
   const [failed, setFailed] = useState<string | null>(null)
 
   const run = async (act: () => Promise<void>) => {
@@ -76,32 +81,38 @@ export function App() {
           void record(api.laggingNow)
         }}
         run={run}
+        onUpdate={updates.refresh}
         onStop={() => void record(api.stopRecording)}
       />
-      {/* A new one for each page, so it starts at the top. */}
-      <main key={page} className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 p-5">
-          <h1 className="text-xl font-medium">{TITLES[page]}</h1>
-          <Problem>{failed}</Problem>
-          {page === 'monitor' && (
-            <>
-              {stuck && <Busy poll={busy} />}
-              <Monitor
-                poll={monitor}
-                wifi={settings.value?.find((s) => s.kind === 'wifi')}
-                drives={drives.value ?? []}
-              />
-              {!stuck && <Busy poll={busy} />}
-            </>
-          )}
-          {page === 'recordings' && <Recordings poll={recordings} run={record} />}
-          {page === 'changes' && <Changes />}
-          {page === 'startup' && <Startup />}
-          {page === 'help' && <Help />}
-          {page === 'services' && <Services />}
-          {page === 'watchdog' && <Watchdog settings={settings} drives={drives} limits={limits} />}
-        </div>
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {updates.value?.ready && <UpdateBar version={updates.value.ready} run={run} />}
+        {/* A new one for each page, so it starts at the top. */}
+        <main key={page} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex max-w-6xl flex-col gap-4 p-5">
+            <h1 className="text-xl font-medium">{TITLES[page]}</h1>
+            <Problem>{failed}</Problem>
+            {page === 'monitor' && (
+              <>
+                {stuck && <Busy poll={busy} />}
+                <Monitor
+                  poll={monitor}
+                  wifi={settings.value?.find((s) => s.kind === 'wifi')}
+                  drives={drives.value ?? []}
+                />
+                {!stuck && <Busy poll={busy} />}
+              </>
+            )}
+            {page === 'recordings' && <Recordings poll={recordings} run={record} />}
+            {page === 'changes' && <Changes />}
+            {page === 'startup' && <Startup />}
+            {page === 'help' && <Help />}
+            {page === 'services' && <Services />}
+            {page === 'watchdog' && (
+              <Watchdog settings={settings} drives={drives} limits={limits} />
+            )}
+          </div>
+        </main>
+      </div>
     </div>
   )
 }

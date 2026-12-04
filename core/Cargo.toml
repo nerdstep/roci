@@ -3,6 +3,7 @@ name = "roci-core"
 version = "0.0.0"
 description = "ROCI's samplers and detectors, independent of the desktop app"
 edition = "2024"
+license = "MIT"
 publish = false
 
 [dependencies]

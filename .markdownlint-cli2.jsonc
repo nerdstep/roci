@@ -12,6 +12,8 @@
   "ignores": [
     "**/node_modules/**",
     "target/**",
+    // Only the end of a release's text.
+    ".github/release-footer.md",
     "dist/**"
   ]
 }

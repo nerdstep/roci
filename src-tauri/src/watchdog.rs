@@ -235,8 +235,8 @@ fn memory_speed() -> Option<SettingInfo> {
         label: "Memory speed".into(),
         detail: match could {
             Some(could) => format!(
-                "Its part number, {part}, suggests {could} MT/s. Turn on EXPO or XMP in the BIOS to \
-                 get it. The gain is often small, and some PCs become unstable."
+                "Its part number, {part}, suggests {could} MT/s. To get it, update the BIOS, then turn \
+                 on EXPO or XMP there. The gain is often small, and some PCs become unstable."
             ),
             None => format!("{part}. ROCI found no faster speed that it was made for."),
         },

@@ -198,7 +198,22 @@ export interface Report {
   folder: string
 }
 
+export interface Updates {
+  /** Whether ROCI updates itself. Null if this copy can't, since it wasn't installed. */
+  auto: boolean | null
+  /** The version that's ready to install. */
+  ready: string | null
+}
+
 export const api = {
+  getUpdates: () => invoke<Updates>('get_updates'),
+  setAutoUpdates: (on: boolean) => invoke<void>('set_auto_updates', { on }),
+  /** Returns the version that's ready to install, if there's one. */
+  checkForUpdates: () => invoke<string | null>('check_for_updates'),
+  /** Closes ROCI, and opens the new version. */
+  installUpdate: () => invoke<void>('install_update'),
+  /** Opens what's new in the version that's ready. */
+  openRelease: () => invoke<void>('open_release'),
   /** Makes a report and opens it. Takes about 15 seconds. */
   createReport: (problem: string) => invoke<Report>('create_report', { problem }),
   /** Opens the latest one in the browser. */

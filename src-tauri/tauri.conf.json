@@ -15,6 +15,18 @@
       "devCsp": "default-src 'self' ipc: http://ipc.localhost ws://localhost:1421; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENFNDg0NjU4NkQ4MUMxNzEKUldSeHdZRnRXRVpJenI3Z0U2VFNvUDZ2eFB5QStxa2FmZi83S1lNVUV0T295WlBsRGcwM0VpeWMK",
+      "endpoints": [
+        "https://github.com/nerdstep/roci/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "quiet"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": [
@@ -27,6 +39,12 @@
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
-    ]
+    ],
+    "license": "MIT",
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
   }
 }

@@ -1,0 +1,16 @@
+# Changelog
+
+Changes that people using ROCI will notice. Add a line under **Unreleased** as they land. `scripts/release.ps1` renames that section to the new version, and it becomes the text of the GitHub release.
+
+## Unreleased
+
+The first release.
+
+- **Monitor:** how busy the CPU, GPU, memory, disk and network are, and the apps that use them most.
+- **It's lagging now:** records the PC for a minute while it's slow, and names the likely cause.
+- **What changed:** the last 30 days of Windows updates, drivers, programs and crashes.
+- **Startup:** what starts when you sign in, and what each app has cost since.
+- **Services:** running dev servers and tools, with a button to stop them.
+- **Watchdog:** tells you when a setting gets worse, a drive has a problem, space or network ports run out, or an app seems stuck.
+- **Get help:** makes a report to send to someone who helps with your PC, or to their AI assistant.
+- **Updates:** ROCI keeps itself up to date. You can turn that off in Settings.

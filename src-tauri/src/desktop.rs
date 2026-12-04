@@ -20,6 +20,18 @@ const MAIN_WINDOW: &str = "main";
 const TRAY: &str = "main";
 /// Passed by "start at login", so the app starts in the tray.
 pub const MINIMIZED_ARG: &str = "--minimized";
+/// Passed after an update that was installed from the window.
+pub const SHOW_ARG: &str = "--show";
+
+/// Whether to open the window right away. The last argument counts: an update adds one to
+/// those that were there.
+pub fn starts_open(args: impl DoubleEndedIterator<Item = String>) -> bool {
+    args.rev().find(|a| a == MINIMIZED_ARG || a == SHOW_ARG).is_none_or(|a| a == SHOW_ARG)
+}
+
+pub fn is_open(app: &AppHandle) -> bool {
+    app.get_webview_window(MAIN_WINDOW).is_some()
+}
 
 /// Opens the window, or brings it to the front.
 pub fn show_main(app: &AppHandle) {
@@ -247,4 +259,16 @@ fn with_dot(icon: &Image<'_>, color: [u8; 3], bottom: bool) -> Image<'static> {
         }
     }
     Image::new_owned(rgba, width, height)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_last_argument_says_how_to_start() {
+        let open = |args: &[&str]| super::starts_open(args.iter().map(|a| a.to_string()));
+        assert!(open(&["roci.exe"]));
+        assert!(!open(&["roci.exe", "--minimized"]));
+        assert!(open(&["roci.exe", "--minimized", "--show"]));
+        assert!(!open(&["roci.exe", "--minimized", "--show", "--minimized"]));
+    }
 }

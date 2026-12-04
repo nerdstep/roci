@@ -49,6 +49,7 @@ export function Sidebar({
   running,
   onLagging,
   run,
+  onUpdate,
   onStop,
 }: {
   page: Page
@@ -59,6 +60,8 @@ export function Sidebar({
   onLagging: () => void
   /** Does something, and shows what went wrong if it fails. */
   run: (act: () => Promise<void>) => Promise<void>
+  /** There may be an update now. */
+  onUpdate: () => Promise<void>
   onStop: () => void
 }) {
   return (
@@ -105,7 +108,7 @@ export function Sidebar({
             </Button>
           </div>
         )}
-        <SettingsMenu className={ROW} run={run} />
+        <SettingsMenu className={ROW} run={run} onUpdate={onUpdate} />
         <Button
           disabled={running?.looking}
           onClick={onLagging}
