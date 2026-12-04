@@ -4,7 +4,7 @@ import {
   formatAge,
   formatClock,
   formatCores,
-  formatCpuTime,
+  formatDuration,
   formatMemory,
   formatRate,
   formatTime,
@@ -19,9 +19,9 @@ test('ages', () => {
   expect(formatAge(1500 * minute)).toBe('1d 1h')
 })
 
-test('CPU time', () => {
-  expect(formatCpuTime(59_000)).toBe('< 1m')
-  expect(formatCpuTime(288 * 60_000)).toBe('4h 48m')
+test('durations', () => {
+  expect(formatDuration(59_000)).toBe('< 1m')
+  expect(formatDuration(288 * 60_000)).toBe('4h 48m')
 })
 
 test('memory', () => {

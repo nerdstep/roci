@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { api, type StartupApp } from '@/api'
 import { Problem } from '@/components/Problem'
 import { Button } from '@/components/ui/button'
-import { formatCpuTime, formatMemory } from '@/lib/format'
+import { formatDuration, formatMemory } from '@/lib/format'
 import { usePoll } from '@/lib/poll'
 
 const REFRESH_MS = 10_000
@@ -31,9 +31,13 @@ export function Startup() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col items-start gap-3 rounded-xl border bg-card p-4 text-sm">
         <p className="text-muted-foreground">
-          These start when you sign in, the costliest first. Turning one off in Windows doesn’t
-          uninstall it: it just won’t start by itself, and you can turn it back on. Think twice
-          about backup, sync and security apps, which only work while they’re running.
+          These start when you sign in, the costliest first. CPU time counts from when each app last
+          started, and memory is what it uses now.
+        </p>
+        <p className="text-muted-foreground">
+          Turning one off in Windows doesn’t uninstall it: it just won’t start by itself, and you
+          can turn it back on. Think twice about backup, sync and security apps, which only work
+          while they’re running.
         </p>
         <Button variant="outline" onClick={() => void run(api.openStartupSettings())}>
           Turn apps off or on in Windows
@@ -124,7 +128,10 @@ function Costs({ app: { cost } }: { app: StartupApp }) {
         className={`py-2 text-right tabular-nums ${color(share >= HIGH_CPU)}`}
         title={`${(share * 100).toFixed(1)}% of one CPU core on average`}
       >
-        {formatCpuTime(cost.cpu_ms)}
+        <p>{formatDuration(cost.cpu_ms)}</p>
+        <p className="text-xs font-normal text-muted-foreground">
+          in {formatDuration(cost.running_ms)}
+        </p>
       </td>
       <td
         className={`py-2 text-right tabular-nums ${color(cost.private_bytes >= HIGH_MEMORY)}`}
