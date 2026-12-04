@@ -187,13 +187,15 @@ impl Seen {
             Value::WifiBand(band) => {
                 signal = self.wifi.as_ref().map(|w| w.signal);
                 let now = self.wifi.as_ref().map_or(String::new(), |w| {
-                    format!("Signal {}%, up to {} Mbps. ", w.signal, w.receive_mbps)
+                    format!("Signal {}%, up to {} Mbps.", w.signal, w.receive_mbps)
                 });
-                let means = match band {
-                    Band::Ghz2_4 => "slower than 5 GHz, and can make a wireless mouse choppy",
-                    _ => "fast, and doesn’t disturb a wireless mouse",
+                let detail = match band {
+                    Band::Ghz2_4 => format!(
+                        "{now} 2.4 GHz is slower than 5 GHz, and can make a wireless mouse choppy."
+                    ),
+                    Band::Ghz5 | Band::Ghz6 => now,
                 };
-                ("wifi", "Wi-Fi band", format!("{now}{} is {means}.", s.reading.value))
+                ("wifi", "Wi-Fi band", detail)
             }
             Value::LinkSpeed(_) => {
                 let cable = self.wired.iter().find(|w| s.reading.key.ends_with(&w.id));

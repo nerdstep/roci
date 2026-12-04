@@ -44,6 +44,8 @@ export interface Limit {
   label: string
   detail: string
   status: string
+  /** What the status is out of, such as `of 1,862 GB`. */
+  note: string
   low: boolean
   /** It's low, and the person hasn't said they know. */
   alerting: boolean

@@ -59,6 +59,8 @@ pub struct LimitInfo {
     label: String,
     detail: String,
     status: String,
+    /// What the status is out of.
+    note: String,
     low: bool,
     /// It's low, and the person hasn't said they know.
     alerting: bool,
@@ -175,10 +177,11 @@ pub fn list_limits(state: State<RunningLow>) -> Vec<LimitInfo> {
         key: SPACE,
         label: format!("Free space on {}", d.name),
         detail: format!(
-            "Out of {}. When this runs out, Windows slows down and updates can fail.",
-            gigabytes(d.total),
+            "Below about {}, Windows can slow down and updates can fail.",
+            gigabytes(limits::low_space(d.total)),
         ),
         status: gigabytes(d.free),
+        note: format!("of {}", gigabytes(d.total)),
         low: known.limits.is_low(SPACE),
         alerting: known.limits.is_alerting(SPACE),
         peak: None,
@@ -186,12 +189,11 @@ pub fn list_limits(state: State<RunningLow>) -> Vec<LimitInfo> {
     let ports = LimitInfo {
         key: PORTS,
         label: "Network ports".into(),
-        detail: format!(
-            "Apps need one for each connection, and there are {}. If one app uses them all, \
-             nothing else can connect.",
-            thousands(TEMPORARY),
-        ),
+        detail: "Apps need one for each connection. If one app uses them all, nothing else can \
+                 connect."
+            .into(),
         status: format!("{} in use", thousands(known.ports)),
+        note: format!("of {}", thousands(TEMPORARY)),
         low: known.limits.is_low(PORTS),
         alerting: known.limits.is_alerting(PORTS),
         peak: known.peak.clone(),

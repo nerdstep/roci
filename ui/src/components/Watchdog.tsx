@@ -94,6 +94,7 @@ export function Watchdog({
             detail={[l.detail, peakText(l)].join(' ')}
             status={l.status}
             warn={l.low}
+            note={l.note}
           >
             {l.low && l.key === 'space' && (
               <Button

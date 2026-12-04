@@ -16,12 +16,17 @@ pub enum Level {
     Low,
 }
 
-/// Low is under 10% and under 50 GB: a tenth of a large drive is still plenty.
+/// From how little free space on a drive is low: 10%, or 50 GB if that's less. A tenth of a
+/// large drive is still plenty.
+pub fn low_space(total: u64) -> u64 {
+    (total / 10).min(50 * GB)
+}
+
 pub fn space(free: u64, total: u64) -> Level {
-    let under = |percent: u64, gb: u64| free < total / 100 * percent && free < gb * GB;
-    match (under(10, 50), under(12, 55)) {
-        (true, _) => Level::Low,
-        (_, true) => Level::Between,
+    let low = low_space(total);
+    match free {
+        _ if free < low => Level::Low,
+        _ if free < low / 10 * 12 => Level::Between,
         _ => Level::Fine,
     }
 }

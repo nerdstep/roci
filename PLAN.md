@@ -163,7 +163,7 @@ It also follows a network cable's speed, which drops with a bad cable or port, a
 
 ### What can run out
 
-- **Space on the Windows drive:** alerts under 10% free, if that's also under 50 GB. A tenth of a large drive is still plenty.
+- **Space on the Windows drive:** alerts under 10% free, or 50 GB if that's less. A tenth of a large drive is still plenty. The page shows the amount for that drive.
 - **Temporary network ports:** alerts when over 80% of the 16,384 for TCP or UDP are in use, and names the app with the most. Bursts can be short, so from a quarter on, it looks every second.
 
 Each alert comes once, until there's plenty again. Dismissing it clears the tray icon's dot before that.
