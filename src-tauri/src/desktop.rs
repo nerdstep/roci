@@ -179,6 +179,7 @@ pub enum Attention {
     /// Not a problem, but nobody should be recorded without knowing.
     Recording = 4,
     Drive = 8,
+    RunningLow = 16,
 }
 
 const ALERT: [u8; 3] = [0xe5, 0x48, 0x4d];
@@ -202,7 +203,7 @@ pub fn show_alerting(app: &AppHandle, about: Attention, alerting: bool) {
     }
     let has = |about: Attention| now & about as u8 != 0;
     let mut shown = icon.clone().to_owned();
-    if has(Attention::Setting) || has(Attention::App) || has(Attention::Drive) {
+    if now & !(Attention::Recording as u8) != 0 {
         shown = with_dot(&shown, ALERT, false);
     }
     if has(Attention::Recording) {
@@ -214,6 +215,7 @@ pub fn show_alerting(app: &AppHandle, about: Attention, alerting: bool) {
         (Attention::Setting, "a setting has changed"),
         (Attention::App, "an app may be stuck"),
         (Attention::Drive, "a drive needs attention"),
+        (Attention::RunningLow, "something is running out"),
     ];
     let parts: Vec<&str> = parts.iter().filter(|(a, _)| has(*a)).map(|(_, text)| *text).collect();
     let tooltip =

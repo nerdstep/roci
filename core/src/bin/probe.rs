@@ -31,6 +31,7 @@ probe wifi                              the Wi-Fi band and signal
 probe displays                          resolution and refresh rate
 probe drives                            what the drives say about their health
 probe ports                             the processes using the most ports
+probe hardware                          memory speed, network cables and power mode
 probe busy [seconds]                    the processes using the most CPU
 probe now [seconds]                     what the PC is doing, and how long it takes to see
 probe record <seconds> <recording.jsonl> what makes the PC slow: pretends it's lagging
@@ -63,6 +64,12 @@ fn main() -> Result<()> {
             Ok(())
         }
         ["ports"] => show_ports(),
+        ["hardware"] => {
+            let modules = samplers::memory::sample();
+            println!("{modules:?}\n{:?}", samplers::memory::speeds(&modules));
+            println!("{:?}\n{:?}", samplers::system::wired()?, samplers::power::sample());
+            Ok(())
+        }
         ["busy"] => show_busy(5),
         ["busy", seconds] => show_busy(number(seconds)?),
         ["now"] => show_now(3),
@@ -146,6 +153,7 @@ fn replay(recording: &str) -> Result<()> {
 }
 
 fn show_ports() -> Result<()> {
+    println!("{:?}", ports::temporary()?);
     let names: HashMap<u32, String> =
         processes::sample()?.into_iter().map(|s| (s.id.pid, s.name)).collect();
     let mut ports: Vec<_> = ports::sample()?.into_iter().collect();

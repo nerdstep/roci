@@ -24,7 +24,7 @@ export interface Service {
 /** A setting the watchdog follows, such as a display's refresh rate. */
 export interface Setting {
   key: string
-  kind: 'display' | 'wifi'
+  kind: 'display' | 'wifi' | 'wired' | 'power' | 'memory'
   label: string
   /** What it's about, and why it matters. */
   detail: string
@@ -36,6 +36,22 @@ export interface Setting {
   possible: string | null
   /** Wi-Fi's signal strength, in percent. */
   signal: number | null
+}
+
+/** Something that can run out. */
+export interface Limit {
+  key: 'space' | 'ports'
+  label: string
+  detail: string
+  status: string
+  low: boolean
+  /** It's low, and the person hasn't said they know. */
+  alerting: boolean
+  /**
+   * The most ports in use since ROCI started, and the app that had the most of them. No app for
+   * connections that were closing.
+   */
+  peak: { used: number; kind: string; app: string | null; app_used: number; at: number } | null
 }
 
 /** A drive built into the PC. */
@@ -188,7 +204,10 @@ export const api = {
   /** Makes the current value the normal one. */
   acceptSetting: (key: string) => invoke<void>('accept_setting', { key }),
   /** Opens the page of Windows' Settings where it can be changed. */
-  openSetting: (key: string) => invoke<void>('open_setting', { key }),
+  openSetting: (kind: Setting['kind'] | 'space') => invoke<void>('open_setting', { kind }),
+  listLimits: () => invoke<Limit[]>('list_limits'),
+  /** The person knows that it's low. */
+  acceptLimit: (key: string) => invoke<void>('accept_limit', { key }),
   listDrives: () => invoke<Drive[]>('list_drives'),
   /** The person knows about its problems. */
   acceptDrive: (key: string) => invoke<void>('accept_drive', { key }),

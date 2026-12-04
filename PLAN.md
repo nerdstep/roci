@@ -102,7 +102,7 @@ A sidebar with five pages. "It's lagging now" is at the bottom of it, so it's wi
 - **Doors and corners:** recordings and their findings.
 - **Startup:** the apps that start at sign-in, and their cost since.
 - **Services:** dev servers and tools.
-- **Watchdog:** the settings of the PC and the health of its drives, which ROCI keeps an eye on. It isn't called Settings, because that would sound like ROCI's own.
+- **Watchdog:** the settings of the PC, the health of its drives and what can run out, which ROCI keeps an eye on. It isn't called Settings, because that would sound like ROCI's own.
 
 The Monitor page measures once a second, only while the window is open, with the same code as a recording (`meter.rs`). Cyan is for measurements, so orange can keep meaning "press this". A gauge changes color when something is high or full, and says so in words.
 
@@ -157,6 +157,19 @@ A list on the Monitor page shows everything that's been busy for a minute, inclu
 - A game that goes quiet in the background for over a minute, then gets busy again by itself, gets an alert.
 - ROCI only knows what was in front since it started.
 
+It also follows a network cable's speed, which drops with a bad cable or port, and the power mode, but only while plugged in: saving power on battery is what a laptop should do.
+
+**Memory speed** is shown with the rest, though it can't change by itself. Memory often runs slower than it was made for until someone turns on EXPO or XMP in the BIOS. The firmware only says the standard speed, so ROCI looks for a faster one in the part number, such as `CMT32GX5M2B5600C36`. Not every maker puts it there, and then it says nothing.
+
+### What can run out
+
+- **Space on the Windows drive:** alerts under 10% free, if that's also under 50 GB. A tenth of a large drive is still plenty.
+- **Temporary network ports:** alerts when over 80% of the 16,384 for TCP or UDP are in use, and names the app with the most. Bursts can be short, so from a quarter on, it looks every second.
+
+Each alert comes once, until there's plenty again. "I know" clears the tray icon's dot before that.
+
+`GetExtendedTcpTable` leaves out sockets that have a port but no connection, which `Get-NetTCPConnection` calls Bound. ROCI adds them from `InternalGetBoundTcpEndpointTable`, which `netstat -q` uses. It isn't documented, so ROCI looks it up while running and does without if it's missing. With it, the counts are the same as PowerShell's.
+
 ### Drive health
 
 NVMe drives keep a health report that can be read without admin rights (`IOCTL_STORAGE_QUERY_PROPERTY`). ROCI reads it once an hour and alerts when:
@@ -189,7 +202,7 @@ Everything is sampled once a second, apart from the Wi-Fi band (every 15 seconds
 
 Time asleep isn't counted, so it can't be mistaken for a freeze.
 
-**Not sampled yet:** port counts per app. A port leak builds up over days, so it belongs with watching rather than in a recording.
+**Not sampled:** port counts per app. The watchdog follows those all the time.
 
 ### Detecting a choppy mouse
 
@@ -363,7 +376,7 @@ ROCI has no switches of its own for these. Windows already has them, with the sa
 | Does the skip rate hold up with other mice and more recordings? | Record more during milestones 1 and 2 |
 | Does Raw Input still arrive when an app running as admin has focus? | Milestone 0. If not, mark those periods as "not measured" |
 | Does Windows 11 ask for location access before giving Wi-Fi details? | Milestone 0. If it does, explain why and make it optional |
-| How do we count "Bound" sockets? `GetExtendedTcpTable` leaves them out: it listed 90 sockets when PowerShell listed 138, 50 of them Bound | Find the API PowerShell uses, in milestone 1. A port leak could hide there |
+| Which app uses up the temporary ports every day or two? | The watchdog names it, if a burst lasts long enough to be seen |
 | Will alerts become annoying? | Notify once per problem, not per sample, and track false alarms in milestone 2 |
 
 ## Decisions

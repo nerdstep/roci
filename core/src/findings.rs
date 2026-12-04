@@ -287,6 +287,10 @@ fn find(header: &Header, ticks: &[Tick], needed: usize) -> Vec<Finding> {
                 (true, "Change it back in Settings > System > Display > Advanced display.")
             }
             Value::WifiBand(_) => (false, "Reconnect to Wi-Fi, or make 5 GHz the preferred band."),
+            Value::LinkSpeed(_) => (false, "Try another cable, or another port on the router."),
+            Value::Power(_) => {
+                (true, "Change it back in Settings > System > Power. It makes the CPU slower.")
+            }
         };
         findings.push(Finding {
             cause: Cause::Setting,

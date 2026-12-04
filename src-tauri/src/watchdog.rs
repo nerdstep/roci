@@ -3,7 +3,7 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{Mutex, OnceLock},
     time::Instant,
 };
 
@@ -11,9 +11,12 @@ use roci_core::{
     recording::Worse,
     samplers::{
         display::{self, Display},
+        memory::{self, Module},
+        power::{self, PowerMode},
+        system::{self, Wired},
         wifi::{self, Connection},
     },
-    watchdog::{self, Alert, Value, Watchdog},
+    watchdog::{self, Alert, Status, Value, Watchdog},
 };
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -62,17 +65,21 @@ impl Watch {
     }
 
     /// Checks, and returns what it was based on.
-    fn look(&self, app: &AppHandle) -> (Vec<Display>, Option<Connection>) {
-        // Either can fail for a while, such as when signed out. Then there's nothing to say.
-        let displays = display::sample().unwrap_or_default();
-        let wifi = wifi::sample().ok().flatten();
-        let readings = watchdog::readings(&displays, wifi.as_ref());
+    fn look(&self, app: &AppHandle) -> Seen {
+        // Any can fail for a while, such as when signed out. Then there's nothing to say.
+        let seen = Seen {
+            displays: display::sample().unwrap_or_default(),
+            wifi: wifi::sample().ok().flatten(),
+            wired: system::wired().unwrap_or_default(),
+        };
+        let Seen { displays, wifi, wired } = &seen;
+        let readings = watchdog::readings(displays, wifi.as_ref(), wired, power::sample());
         let alerts =
             self.change(app, |dog| dog.check(self.started.elapsed().as_millis() as u64, readings));
         for alert in alerts {
             notify(app, &alert);
         }
-        (displays, wifi)
+        seen
     }
 
     /// The settings that are worse than usual, as of the last check.
@@ -113,6 +120,17 @@ fn notify(app: &AppHandle, alert: &Alert) {
                 "It's usually {normal}. To change it back: Settings > System > Display > Advanced display."
             ),
         ),
+        Value::LinkSpeed(_) => (
+            format!("{label} slowed down to {current}"),
+            format!("It's usually {normal}. Try another cable, or another port on the router."),
+        ),
+        Value::Power(_) => (
+            "Windows is saving power".into(),
+            format!(
+                "That makes the CPU slower. It's usually on {normal}. To change it back: Settings > \
+                 System > Power."
+            ),
+        ),
         Value::WifiBand(_) => (
             format!("{label} moved to {current}"),
             format!(
@@ -128,13 +146,48 @@ fn notify(app: &AppHandle, alert: &Alert) {
 /// The watched settings as they are right now.
 #[tauri::command(async)]
 pub fn list_settings(app: AppHandle, watch: State<Watch>) -> Vec<SettingInfo> {
-    let (displays, wifi) = watch.look(&app);
+    let seen = watch.look(&app);
     let status = watch.dog.lock().unwrap().status();
-    let info = status.into_iter().map(|s| {
-        let display = displays.iter().find(|d| watchdog::display_key(d) == s.reading.key);
-        let (kind, detail, possible) = match display {
-            Some(d) => about_display(d),
-            None => ("wifi", about_wifi(wifi.as_ref()), None),
+    status.into_iter().map(|s| seen.describe(s)).chain(memory_speed()).collect()
+}
+
+/// What the settings were read from. It has more to say about each.
+struct Seen {
+    displays: Vec<Display>,
+    wifi: Option<Connection>,
+    wired: Vec<Wired>,
+}
+
+impl Seen {
+    fn describe(&self, s: Status) -> SettingInfo {
+        let mut possible = None;
+        let mut signal = None;
+        let (kind, detail) = match s.reading.value {
+            Value::RefreshRate(_) => {
+                let display =
+                    self.displays.iter().find(|d| watchdog::display_key(d) == s.reading.key);
+                // Windows calls 143.99 both 143 and 144.
+                let most = display.and_then(display::fastest);
+                possible = most
+                    .filter(|&most| display.is_some_and(|d| most > d.hz + 1))
+                    .map(|most| Value::RefreshRate(most).to_string());
+                ("display", about_display(display, possible.as_deref()))
+            }
+            Value::WifiBand(_) => {
+                signal = self.wifi.as_ref().map(|w| w.signal);
+                ("wifi", about_wifi(self.wifi.as_ref()))
+            }
+            Value::LinkSpeed(_) => {
+                let cable = self.wired.iter().find(|w| s.reading.key.ends_with(&w.id));
+                let adapter = cable.map_or(String::new(), |w| format!("{}. ", w.adapter));
+                ("wired", format!("{adapter}A lower speed is often a bad cable or port."))
+            }
+            Value::Power(mode) => {
+                possible = (mode == PowerMode::Saving)
+                    .then(|| Value::Power(PowerMode::Balanced).to_string());
+                let what = "Saving power makes the CPU slower. Only checked while plugged in.";
+                ("power", what.into())
+            }
         };
         SettingInfo {
             key: s.reading.key,
@@ -145,24 +198,21 @@ pub fn list_settings(app: AppHandle, watch: State<Watch>) -> Vec<SettingInfo> {
             normal: s.normal.to_string(),
             worse: s.worse,
             possible,
-            signal: wifi.as_ref().filter(|_| display.is_none()).map(|w| w.signal),
+            signal,
         }
-    });
-    info.collect()
+    }
 }
 
-fn about_display(d: &Display) -> (&'static str, String, Option<String>) {
+fn about_display(display: Option<&Display>, faster: Option<&str>) -> String {
+    let Some(d) = display else { return "Refresh rate.".into() };
     let what = format!("Refresh rate at {} × {}. ", d.width, d.height);
-    // Windows calls 143.99 both 143 and 144.
-    let faster = display::fastest(d).filter(|&most| most > d.hz + 1);
-    let detail = match faster {
+    match faster {
         Some(most) => format!(
-            "{what}It supports up to {most} Hz at this size, which makes the mouse and moving \
-             windows look smoother."
+            "{what}It supports up to {most} at this size, which makes the mouse and moving windows \
+             look smoother."
         ),
         None => format!("{what}That's the fastest it supports at this size."),
-    };
-    ("display", detail, faster.map(|most| format!("{most} Hz")))
+    }
 }
 
 fn about_wifi(wifi: Option<&Connection>) -> String {
@@ -175,12 +225,47 @@ fn about_wifi(wifi: Option<&Connection>) -> String {
     }
 }
 
+/// Memory often runs slower than it was made for, until someone turns that on in the BIOS.
+/// Shown along with the settings, but never an alert: it can't change by itself.
+fn memory_speed() -> Option<SettingInfo> {
+    static MODULES: OnceLock<Vec<Module>> = OnceLock::new();
+    let modules = MODULES.get_or_init(memory::sample);
+    let (now, could) = memory::speeds(modules)?;
+    let part = &modules[0].part;
+    let what = match modules.len() {
+        1 => format!("1 module, {part}. "),
+        n => format!("{n} modules, {part}. "),
+    };
+    let current = format!("{now} MT/s");
+    Some(SettingInfo {
+        key: "memory".into(),
+        kind: "memory",
+        label: "Memory speed".into(),
+        detail: match could {
+            Some(could) => format!(
+                "{what}It was probably made for {could}. That's turned on in the BIOS, as EXPO or \
+                 XMP. The gain is often small, and not every PC is stable with it."
+            ),
+            None => what.trim().into(),
+        },
+        normal: current.clone(),
+        current,
+        worse: false,
+        possible: could.map(|could| format!("{could} MT/s")),
+        signal: None,
+    })
+}
+
 /// Opens the page of Windows' Settings where one of them can be changed.
 #[tauri::command(async)]
-pub fn open_setting(key: String) -> Result<(), String> {
-    let page = match key.as_str() {
-        watchdog::WIFI_KEY => "ms-settings:network-wifi",
-        _ => "ms-settings:display-advanced",
+pub fn open_setting(kind: String) -> Result<(), String> {
+    let page = match kind.as_str() {
+        "display" => "ms-settings:display-advanced",
+        "wifi" => "ms-settings:network-wifi",
+        "wired" => "ms-settings:network-ethernet",
+        "power" => "ms-settings:powersleep",
+        "space" => "ms-settings:storagesense",
+        _ => return Err("There's no page for that.".into()),
     };
     desktop::open_link(page).map_err(|e| format!("{e:#}"))
 }

@@ -1,6 +1,7 @@
 mod busy;
 mod desktop;
 mod disks;
+mod limits;
 mod monitor;
 mod recordings;
 mod services;
@@ -13,6 +14,7 @@ use std::{fs, path::PathBuf, time::Duration};
 use busy::BusyApps;
 use desktop::MINIMIZED_ARG;
 use disks::Drives;
+use limits::RunningLow;
 use monitor::Monitor;
 use recordings::Recordings;
 use tauri::{Manager, RunEvent, WindowEvent};
@@ -22,6 +24,8 @@ use watchdog::Watch;
 
 /// How often to look at the settings and for busy apps.
 const CHECK_EVERY: Duration = Duration::from_secs(15);
+/// And how soon to look again at something that's running out fast.
+const SOON: Duration = Duration::from_secs(1);
 
 /// What window-state remembers. Not visibility: the window only exists while it's open.
 const WINDOW_STATE: StateFlags = StateFlags::all().difference(StateFlags::VISIBLE);
@@ -66,6 +70,8 @@ pub fn run() {
             watchdog::open_setting,
             disks::list_drives,
             disks::accept_drive,
+            limits::list_limits,
+            limits::accept_limit,
         ])
         .setup(move |app| {
             let folder = match test_folder {
@@ -76,6 +82,7 @@ pub fn run() {
             app.manage(Watch::new(&folder));
             app.manage(BusyApps::new(&folder));
             app.manage(Drives::new(&folder));
+            app.manage(RunningLow::new(&folder));
             app.manage(Recordings::new(&folder)?);
             app.manage(Monitor::default());
             desktop::setup_tray(app.handle())?;
@@ -85,7 +92,13 @@ pub fn run() {
                     handle.state::<Watch>().check(&handle);
                     handle.state::<BusyApps>().check(&handle);
                     handle.state::<Drives>().check(&handle);
-                    std::thread::sleep(CHECK_EVERY);
+                    let mut left = CHECK_EVERY;
+                    while !left.is_zero() {
+                        let soon = handle.state::<RunningLow>().check(&handle);
+                        let wait = if soon { SOON.min(left) } else { left };
+                        std::thread::sleep(wait);
+                        left -= wait;
+                    }
                 }
             })?;
             // Started at login, it stays in the tray.

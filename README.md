@@ -8,7 +8,7 @@ The Monitor page shows how busy the CPU, GPU, memory, disk and network are, and 
 
 The Services screen lists running dev servers and tools, such as Vite, an MCP server or a Rust server you built, with their port, folder, age and memory. You can stop one, along with everything it started.
 
-The settings watchdog notices when a display's refresh rate drops or Wi-Fi falls back to 2.4 GHz, and tells you once. It also says when a display could run faster than it does, and warns you when a drive reports a problem (NVMe drives only). The stuck app detector does the same when an app you aren't using keeps a CPU core busy for 10 minutes, and you can tell it to ignore one. Both work with the window closed.
+The watchdog notices when a display's refresh rate drops, Wi-Fi falls back to 2.4 GHz, a network cable slows down or Windows starts saving power, and tells you once. It does the same when the Windows drive is nearly full or an app uses up the network ports. It also says when a display or the memory could run faster than it does, and warns you when a drive reports a problem (NVMe drives only). The stuck app detector does the same when an app you aren't using keeps a CPU core busy for 10 minutes, and you can tell it to ignore one. Both work with the window closed.
 
 The Startup page shows what starts when you sign in, with the CPU time and memory each app has used since. It can search the web for one, and opens Windows' own settings to turn it off.
 

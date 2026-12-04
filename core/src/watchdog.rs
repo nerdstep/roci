@@ -1,4 +1,4 @@
-//! Notices when a good setting gets worse: a display's refresh rate, or the Wi-Fi band.
+//! Notices when a good setting gets worse, such as a display's refresh rate or the Wi-Fi band.
 //!
 //! The normal value is the best one seen, until the person says otherwise. Only those
 //! normal values are worth saving. The rest is for telling a lasting change from a blip.
@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::samplers::{
     display::Display,
+    power::PowerMode,
+    system::Wired,
     wifi::{Band, Connection},
 };
 
@@ -27,6 +29,9 @@ const MAX_BREAK_MS: u64 = 90_000;
 pub enum Value {
     RefreshRate(u32),
     WifiBand(Band),
+    /// Of a network cable, in Mbps.
+    LinkSpeed(u32),
+    Power(PowerMode),
 }
 
 impl Value {
@@ -34,6 +39,10 @@ impl Value {
     fn rank(self) -> u32 {
         match self {
             Self::RefreshRate(hz) => hz,
+            Self::LinkSpeed(mbps) => mbps,
+            Self::Power(PowerMode::Saving) => 0,
+            // Going from one to the other is a choice.
+            Self::Power(PowerMode::Balanced | PowerMode::Performance) => 1,
             Self::WifiBand(Band::Ghz2_4) => 0,
             // 6 GHz can be faster, but moving between these two is nothing to fix.
             Self::WifiBand(Band::Ghz5 | Band::Ghz6) => 1,
@@ -48,6 +57,11 @@ impl fmt::Display for Value {
             Self::WifiBand(Band::Ghz2_4) => f.write_str("2.4 GHz"),
             Self::WifiBand(Band::Ghz5) => f.write_str("5 GHz"),
             Self::WifiBand(Band::Ghz6) => f.write_str("6 GHz"),
+            Self::LinkSpeed(mbps @ ..1000) => write!(f, "{mbps} Mbps"),
+            Self::LinkSpeed(mbps) => write!(f, "{} Gbps", f64::from(*mbps) / 1000.0),
+            Self::Power(PowerMode::Saving) => f.write_str("Power saving"),
+            Self::Power(PowerMode::Balanced) => f.write_str("Balanced"),
+            Self::Power(PowerMode::Performance) => f.write_str("Performance"),
         }
     }
 }
@@ -68,21 +82,34 @@ pub fn display_key(d: &Display) -> String {
     format!("display {} {}x{}", d.id, d.width, d.height)
 }
 
-pub const WIFI_KEY: &str = "wifi";
-
 /// What there is to watch, from the samplers.
-pub fn readings(displays: &[Display], wifi: Option<&Connection>) -> Vec<Reading> {
+pub fn readings(
+    displays: &[Display],
+    wifi: Option<&Connection>,
+    wired: &[Wired],
+    power: Option<PowerMode>,
+) -> Vec<Reading> {
     let displays = displays.iter().map(|d| Reading {
         key: display_key(d),
         label: if d.name.is_empty() { "Display".into() } else { d.name.clone() },
         value: Value::RefreshRate(d.hz),
     });
     let wifi = wifi.and_then(|w| w.band).map(|band| Reading {
-        key: WIFI_KEY.into(),
+        key: "wifi".into(),
         label: "Wi-Fi".into(),
         value: Value::WifiBand(band),
     });
-    displays.chain(wifi).collect()
+    let wired = wired.iter().map(|w| Reading {
+        key: format!("wired {}", w.id),
+        label: "Network cable".into(),
+        value: Value::LinkSpeed(w.mbps),
+    });
+    let power = power.map(|mode| Reading {
+        key: "power".into(),
+        label: "Power mode".into(),
+        value: Value::Power(mode),
+    });
+    displays.chain(wifi).chain(wired).chain(power).collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -298,6 +325,24 @@ mod tests {
         // Disconnected: nothing to say.
         dog.check(3 * STEP_MS, vec![]);
         assert_eq!(dog.status(), []);
+    }
+
+    #[test]
+    fn cables_and_power() {
+        let cable = |mbps| Wired { id: "a".into(), adapter: "A".into(), mbps };
+        let readings = |mbps, mode| readings(&[], None, &[cable(mbps)], Some(mode));
+        let mut dog = Watchdog::default();
+        let mut worse = |now, mbps, mode| {
+            dog.check(now, readings(mbps, mode));
+            let status = dog.status();
+            (status[0].worse, status[1].worse)
+        };
+        assert_eq!(worse(0, 2500, PowerMode::Performance), (false, false));
+        assert_eq!(worse(STEP_MS, 100, PowerMode::Balanced), (true, false));
+        assert_eq!(worse(2 * STEP_MS, 2500, PowerMode::Saving), (false, true));
+        assert_eq!(Value::LinkSpeed(100).to_string(), "100 Mbps");
+        assert_eq!(Value::LinkSpeed(1000).to_string(), "1 Gbps");
+        assert_eq!(Value::LinkSpeed(2500).to_string(), "2.5 Gbps");
     }
 
     #[test]

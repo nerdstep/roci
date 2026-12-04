@@ -220,6 +220,52 @@ pub fn network() -> Result<Network> {
     Ok(total)
 }
 
+/// A network cable's connection.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Wired {
+    /// Stays the same for an adapter.
+    pub id: String,
+    /// The adapter, such as `Realtek Gaming 2.5GbE Family Controller`.
+    pub adapter: String,
+    pub mbps: u32,
+}
+
+/// The network cables in use.
+pub fn wired() -> Result<Vec<Wired>> {
+    const ETHERNET: u32 = 6;
+    const CABLE: i32 = 14; // NdisPhysicalMedium802_3. Bluetooth and others look like Ethernet too.
+    let mut table: *mut MIB_IF_TABLE2 = null_mut();
+    // SAFETY: a valid out-pointer.
+    let error = unsafe { GetIfTable2(&mut table) };
+    if error != 0 {
+        bail!("reading the network adapters failed: error {error}");
+    }
+    let mut found = Vec::new();
+    // SAFETY: the table holds `NumEntries` rows, and is freed once, after the last use.
+    unsafe {
+        let first = (&raw const (*table).Table).cast::<MIB_IF_ROW2>();
+        for row in std::slice::from_raw_parts(first, (*table).NumEntries as usize) {
+            let hardware = row.InterfaceAndOperStatusFlags._bitfield & 1 != 0;
+            let up = row.OperStatus == IfOperStatusUp;
+            let mbps = (row.TransmitLinkSpeed / 1_000_000) as u32;
+            if hardware && up && mbps > 0 && row.Type == ETHERNET && row.PhysicalMediumType == CABLE
+            {
+                let name = &row.Description;
+                let end = name.iter().position(|&c| c == 0).unwrap_or(name.len());
+                let guid = row.InterfaceGuid;
+                found.push(Wired {
+                    id: format!("{:08x}{:04x}{:04x}", guid.data1, guid.data2, guid.data3)
+                        + &guid.data4.iter().map(|b| format!("{b:02x}")).collect::<String>(),
+                    adapter: String::from_utf16_lossy(&name[..end]),
+                    mbps,
+                });
+            }
+        }
+        FreeMibTable(table.cast::<c_void>());
+    }
+    Ok(found)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,5 +281,6 @@ mod tests {
         assert!(drive.free < drive.total);
         assert!(awake_ms() > 0);
         network().unwrap();
+        wired().unwrap();
     }
 }
