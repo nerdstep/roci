@@ -4,6 +4,8 @@ Changes that people using ROCI will notice. Add a line under **Unreleased** as t
 
 ## Unreleased
 
+## 0.2.1 (2026-12-04)
+
 - Windows no longer shows ROCI as using your location. ROCI never looked up where you are, but Windows counted the way it checked your Wi-Fi band.
 
 ## 0.2.0 (2026-12-03)
