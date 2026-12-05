@@ -16,7 +16,7 @@ One investigation in early December turned up five separate problems. Each took 
 | Cursor choppy for seconds at a time | Noticed by eye while the CPU and display were fine. Not yet recorded with raw input | Mouse timing |
 | Wi-Fi on 2.4 GHz, the same band as the mouse receiver | Small skips in mouse reports were 10 to 50 times rarer after moving to 5 GHz. Visible lag wasn't reproduced | Settings watchdog, recording |
 | Apps stuck on a full core for hours | Logitech Options+, then iCloud Photos | Stuck app detector |
-| Temporary network ports ran out every day or two | Windows logs that it happened, but not which app did it | Port counts per app |
+| Windows logged every day or two that its temporary network ports had run out | They hadn't. It's a bug in Windows, see [What can run out](#what-can-run-out) | Port counts, which stayed low |
 
 A sixth need came from everyday work: coding agents start dev servers and tools, and it's hard to see what's still running or to stop it.
 
@@ -192,6 +192,8 @@ It checks every 15 seconds, at a cost of about 0.03% of one core.
 
 The Watchdog page also says when a display supports a faster refresh rate than it has, since a monitor that was always at 60 Hz never gets worse. That's shown, but never an alert: some people choose it.
 
+**Wi-Fi is read without using the location.** Windows counts reading a network's name or an access point's address as using the location. Versions up to 0.2.0 did that every 15 seconds to look up the band, so Windows showed ROCI as using it. Now ROCI asks for `wlan_intf_opcode_realtime_connection_quality`, which has the band, signal and speed, and [doesn't need location access](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/ne-wlanapi-wlan_intf_opcode). Where Windows doesn't have it, ROCI uses the channel number and signal strength. Then there's no speed, and no band for channels that are more likely to be 6 GHz, which reuses the other bands' numbers.
+
 **Known limit:** there's one normal Wi-Fi band for all networks, because network names aren't stored. A laptop that moves between networks could get an alert on one that only has 2.4 GHz.
 
 ### The stuck app detector
@@ -228,6 +230,8 @@ It also follows a network cable's speed, which drops with a bad cable or port, a
 Each alert comes once, until there's plenty again. Dismissing it clears the tray icon's dot before that.
 
 `GetExtendedTcpTable` leaves out sockets that have a port but no connection, which `Get-NetTCPConnection` calls Bound. ROCI adds them from `InternalGetBoundTcpEndpointTable`, which `netstat -q` uses. It isn't documented, so ROCI looks it up while running and does without if it's missing. With it, the counts are the same as PowerShell's.
+
+**ROCI counts ports itself, and ignores Windows' events about them.** Windows logs 4231 (TCP) and 4266 (UDP) from `Tcpip` when it can't hand out a port, and says they're all in use. On PCs with WSL2 or Hyper-V that's often wrong: when it happens to pick port 65535, [a bug makes the request fail](https://github.com/microsoft/WSL/issues/42170). A test that opened and closed one socket at a time, asking for random ports, failed 15 times in 150,000 for UDP and 12 for TCP, and never got port 65535. About 9 are expected if one port in 16,384 is bad. Windows seems to log each kind about once a day at most, so the events don't say how often it happens either. An alert based on them would blame an app for nothing.
 
 ### Drive health
 
@@ -301,7 +305,7 @@ Stopping a service:
 
 **Servers compiled to their own program,** such as a Rust or Go binary, are listed when they listen on a port and their file is in a project folder: one with a `Cargo.toml`, `go.mod`, `.git` or the like above it. What `go run` builds counts too. The folder a program was started from isn't used, because `code .` starts an editor in a project. Their arguments are never shown, since they could be anything.
 
-**The port link is a theory.** An idle server holds only a port or two, and Windows has about 16,000 temporary ones. A service would have to leak connections to use them up. Port counts per process will show whether any do.
+**Leftover services didn't use up the ports.** That was the first theory for Windows' events about them, but [those come from a bug](#what-can-run-out). An idle server holds only a port or two of about 16,000, so it would have to leak connections to use them up.
 
 ### Findings
 
@@ -381,7 +385,7 @@ A console program, `probe`, that prints live readings. No UI and no database.
 - [x] Replace the gap rule with a skip rate, and check it against these recordings.
 - [x] List dev services and stop one, without admin rights.
 - [x] The Wi-Fi band can be read without admin rights.
-- [ ] Check what happens to the Wi-Fi band when Windows location access is off.
+- [ ] Check that the Wi-Fi band can still be read when Windows location access is off. Microsoft says the query ROCI uses doesn't need it.
 - [x] The app can destroy its window, stay in the tray and release its WebView2 processes.
 
 **Done when** the mouse rule separates a healthy link from a disturbed one, which it does on the first three recordings, and the window check passes.
@@ -434,8 +438,6 @@ ROCI has no switches of its own for these. Windows already has them, with the sa
 | --- | --- |
 | Does the skip rate hold up with other mice and more recordings? | Record more during milestones 1 and 2 |
 | Does Raw Input still arrive when an app running as admin has focus? | Milestone 0. If not, mark those periods as "not measured" |
-| Does Windows 11 ask for location access before giving Wi-Fi details? | Milestone 0. If it does, explain why and make it optional |
-| Which app uses up the temporary ports every day or two? | The watchdog names it, if a burst lasts long enough to be seen |
 | Will alerts become annoying? | Notify once per problem, not per sample, and track false alarms in milestone 2 |
 
 ## Decisions

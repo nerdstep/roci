@@ -183,8 +183,9 @@ impl Seen {
             }
             Value::WifiBand(band) => {
                 signal = self.wifi.as_ref().map(|w| w.signal);
-                let now = self.wifi.as_ref().map_or(String::new(), |w| {
-                    format!("Signal {}%, up to {} Mbps.", w.signal, w.receive_mbps)
+                let now = self.wifi.as_ref().map_or(String::new(), |w| match w.receive_mbps {
+                    Some(mbps) => format!("Signal {}%, up to {mbps} Mbps.", w.signal),
+                    None => format!("Signal {}%.", w.signal),
                 });
                 let detail = match band {
                     Band::Ghz2_4 => format!(
