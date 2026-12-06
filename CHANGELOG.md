@@ -4,6 +4,8 @@ Changes that people using ROCI will notice. Add a line under **Unreleased** as t
 
 ## Unreleased
 
+- **Theme:** ROCI is light or dark as Windows is, or always one of them. Choose it in Settings. The desktop overlay stays dark.
+
 ## 0.2.1 (2026-12-04)
 
 - Windows no longer shows ROCI as using your location. ROCI never looked up where you are, but Windows counted the way it checked your Wi-Fi band.

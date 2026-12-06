@@ -96,7 +96,7 @@ samplers ──> engine ──> files (recordings)
 
 ### The window
 
-A sidebar with seven pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at. Settings, above the button, is a small menu for ROCI itself: start at login, the overlay, updates and quit.
+A sidebar with seven pages. "It's lagging now" is at the bottom of it, so it's within reach of all of them. A dot marks a page with something to look at. Settings, above the button, is a small menu for ROCI itself: start at login, the overlay, the theme, updates and quit.
 
 - **Monitor:** what the PC is doing now, with the last minute of it, and the top apps.
 - **Doors and corners:** recordings and their findings.
@@ -107,6 +107,8 @@ A sidebar with seven pages. "It's lagging now" is at the bottom of it, so it's w
 - **Watchdog:** the settings of the PC, the health of its drives and what can run out, which ROCI keeps an eye on. It isn't called Settings, because that would sound like ROCI's own.
 
 The Monitor page measures once a second, only while the window is open, with the same code as a recording (`meter.rs`). Cyan is for measurements, so the accent can keep meaning "press this". The accent was orange until it became the teal that all the apps share, which is close to cyan, so a new measurement color is being chosen in Medina. A gauge changes color when something is high or full, and says so in words.
+
+The window is light or dark as Windows is, unless **Theme** in Settings says always light or always dark. That setting is Medina's, and the title bar follows it.
 
 **Network use per app** comes from the byte counts that Windows keeps to estimate energy use (`NtQueryInformationProcess`, class 76). They aren't documented, don't include traffic within the PC, and can only be read for programs running as the same user. When at least a fifth of the traffic is from programs that can't be read, such as backup services, the table shows it as "System programs" while sorted by network. Reading those too would take admin rights.
 
@@ -122,6 +124,7 @@ It's the only part that's always there, so it has its own limit: under 0.5% of o
 - **Windows draws it directly,** with GDI for the shapes of the letters. A web page would cost well over 100 MB.
 - **It stays right above the desktop.** "Show desktop" raises the desktop above all windows rather than hiding them, so staying at the back isn't enough.
 - **Clicks go through it.**
+- **It's always dark,** whatever **Theme** says. It sits on the wallpaper, not in the window, and its colors are its own, in `paint.rs`.
 
 **What it shows:** the load and clock of the CPU and GPU, the GPU's temperature, memory and video memory. Not the CPU's temperature or power: those take a driver with admin rights.
 
@@ -356,7 +359,7 @@ These are goals to measure at each milestone, not results:
 
 Copy the code rather than sharing a library. The overlap is mostly setup, and the two apps will diverge quickly. If a third app needs the same shell, extract it then.
 
-A third app did: Tycho. So the shared parts are moving into [Medina](https://github.com/nerdstep/medina), which the apps use at a tag. So far ROCI takes its theme, the `button` component, `store` and its CI checks from there. The table says where the rest came from.
+A third app did: Tycho. So the shared parts are moving into [Medina](https://github.com/nerdstep/medina), which the apps use at a tag. So far ROCI takes its theme and its Theme setting, the `button` and `dropdown-menu` components, `store` and its CI checks from there. The table says where the rest came from.
 
 | Tightbeam | Plan |
 | --- | --- |

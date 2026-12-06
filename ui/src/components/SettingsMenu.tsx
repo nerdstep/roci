@@ -1,9 +1,4 @@
-import { getVersion } from '@tauri-apps/api/app'
-import { Settings } from 'lucide-react'
-import { useState } from 'react'
-
-import { api, type Corner } from '@/api'
-import { Hint } from '@/components/Hint'
+import { ColorSchemeMenu } from '@nerdstep/medina/shell/color-scheme-menu'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -16,7 +11,13 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@nerdstep/medina/ui/dropdown-menu'
+import { getVersion } from '@tauri-apps/api/app'
+import { Settings } from 'lucide-react'
+import { useState } from 'react'
+
+import { api, type Corner } from '@/api'
+import { Hint } from '@/components/Hint'
 
 const CHECK_LABEL = {
   idle: 'Check for updates',
@@ -76,7 +77,7 @@ export function SettingsMenu({
     <DropdownMenu onOpenChange={(open) => open && void run(load)}>
       <Hint
         title="Settings"
-        about="Start at login, a small overlay on your desktop, updates, and quitting ROCI."
+        about="Start at login, a small overlay on your desktop, the theme, updates, and quitting ROCI."
       >
         <DropdownMenuTrigger className={className}>
           <Settings className="size-5 shrink-0" />
@@ -113,6 +114,7 @@ export function SettingsMenu({
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
+        <ColorSchemeMenu />
         {autoUpdates !== null && (
           <>
             <DropdownMenuCheckboxItem
