@@ -1,7 +1,11 @@
 import { ColorSchemeMenu } from '@nerdstep/medina/shell/color-scheme-menu'
 import {
+  AutoUpdateItem,
+  CheckForUpdatesItem,
+  StartAtLoginItem,
+} from '@nerdstep/medina/shell/settings-items'
+import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -18,13 +22,6 @@ import { useState } from 'react'
 
 import { api, type Corner } from '@/api'
 import { Hint } from '@/components/Hint'
-
-const CHECK_LABEL = {
-  idle: 'Check for updates',
-  checking: 'Checking…',
-  current: 'Up to date',
-  ready: 'Update ready',
-}
 
 const OVERLAY: { value: Corner | 'off'; label: string }[] = [
   { value: 'off', label: 'Off' },
@@ -50,27 +47,24 @@ export function SettingsMenu({
   const [startsAtLogin, setStartsAtLogin] = useState<boolean | null>(null)
   const [autoUpdates, setAutoUpdates] = useState<boolean | null>(null)
   const [overlay, setOverlay] = useState<Corner | 'off'>('off')
-  const [check, setCheck] = useState<keyof typeof CHECK_LABEL>('idle')
   const [version, setVersion] = useState('')
 
   // Each time it opens, since the tray menu or Windows may have changed it.
   const load = async () => {
-    setCheck('idle')
     setStartsAtLogin(await api.startsAtLogin())
     setAutoUpdates((await api.getUpdates()).auto)
     setOverlay((await api.getOverlay()) ?? 'off')
     setVersion(await getVersion())
   }
 
-  // The menu stays open to show the result.
+  // Undefined if it failed, which `run` shows.
   const checkNow = async () => {
-    setCheck('checking')
-    let result: keyof typeof CHECK_LABEL = 'idle'
+    let found: boolean | undefined
     await run(async () => {
-      result = (await api.checkForUpdates()) ? 'ready' : 'current'
+      found = Boolean(await api.checkForUpdates())
     })
-    setCheck(result)
-    await onUpdate()
+    void onUpdate()
+    return found
   }
 
   return (
@@ -85,15 +79,10 @@ export function SettingsMenu({
         </DropdownMenuTrigger>
       </Hint>
       <DropdownMenuContent side="top" className="w-52">
-        <DropdownMenuCheckboxItem
-          checked={startsAtLogin ?? false}
-          disabled={startsAtLogin === null}
-          onCheckedChange={(on) =>
-            void run(async () => setStartsAtLogin(await api.setStartsAtLogin(on)))
-          }
-        >
-          Start at login
-        </DropdownMenuCheckboxItem>
+        <StartAtLoginItem
+          checked={startsAtLogin}
+          onChange={(on) => void run(async () => setStartsAtLogin(await api.setStartsAtLogin(on)))}
+        />
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>Desktop overlay</DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-40">
@@ -117,24 +106,16 @@ export function SettingsMenu({
         <ColorSchemeMenu />
         {autoUpdates !== null && (
           <>
-            <DropdownMenuCheckboxItem
+            <AutoUpdateItem
               checked={autoUpdates}
-              onCheckedChange={(on) =>
+              onChange={(on) =>
                 void run(async () => {
                   await api.setAutoUpdates(on)
                   setAutoUpdates(on)
                 })
               }
-            >
-              Update automatically
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuItem
-              closeOnClick={false}
-              disabled={check !== 'idle'}
-              onClick={() => void checkNow()}
-            >
-              {CHECK_LABEL[check]}
-            </DropdownMenuItem>
+            />
+            <CheckForUpdatesItem onCheck={checkNow} />
           </>
         )}
         <DropdownMenuSeparator />
