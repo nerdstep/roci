@@ -2121,8 +2121,8 @@ dependencies = [
 
 [[package]]
 name = "medina"
-version = "0.3.0"
-source = "git+https://github.com/nerdstep/medina?tag=v0.3.0#b1f7296a7158e11190829210bb08c503148599da"
+version = "0.4.0"
+source = "git+https://github.com/nerdstep/medina?tag=v0.4.0#1ad7b39c88b30f3700f05601697ff6f793026c91"
 dependencies = [
  "anyhow",
  "serde",
