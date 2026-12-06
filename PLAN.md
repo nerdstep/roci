@@ -359,7 +359,7 @@ These are goals to measure at each milestone, not results:
 
 Copy the code rather than sharing a library. The overlap is mostly setup, and the two apps will diverge quickly. If a third app needs the same shell, extract it then.
 
-A third app did: Tycho. So the shared parts are moving into [Medina](https://github.com/nerdstep/medina), which the apps use at a tag. So far ROCI takes its theme and its Theme setting, the `button` and `dropdown-menu` components, `store` and its CI checks from there. The table says where the rest came from.
+A third app did: Tycho. So the shared parts are moving into [Medina](https://github.com/nerdstep/medina), which the apps use at a tag. So far ROCI takes its theme and its Theme setting, its UI components, the update bar, the start at login and update items in Settings, `store` and its CI checks from there. The table says where the rest came from.
 
 | Tightbeam | Plan |
 | --- | --- |
