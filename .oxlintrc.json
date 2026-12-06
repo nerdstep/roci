@@ -1,35 +1,8 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "eslint",
-    "typescript",
-    "unicorn",
-    "oxc",
-    "import",
-    "react",
-    "jsx-a11y"
-  ],
-  "categories": {
-    "correctness": "error",
-    //"nursery": "warn",
-    //"pedantic": "warn",
-    //"perf": "warn",
-    //"restriction": "warn",
-    //"style": "warn",
-    "suspicious": "error"
-  },
-  "options": {
-    "reportUnusedDisableDirectives": "error",
-    // Type information comes from tsrs. One run lets disable directives for
-    // type-aware rules count as used.
-    "typeAware": true
-  },
-  "rules": {
-    // The automatic JSX runtime: no React import needed.
-    "react/react-in-jsx-scope": "off",
-    // Vite loads stylesheets through side-effect imports (`import './styles.css'`).
-    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }]
-  },
+  // Medina's rules. `extends` takes a path, not a package name, and doesn't carry `env` or
+  // `ignorePatterns`.
+  "extends": ["./node_modules/@nerdstep/medina/config/oxlintrc.json"],
   "env": {
     "builtin": true,
     "browser": true
