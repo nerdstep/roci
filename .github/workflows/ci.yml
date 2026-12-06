@@ -20,4 +20,4 @@ jobs:
   ci:
     name: CI
     # The checks all the apps share: the UI's, then the Rust ones on Windows.
-    uses: nerdstep/medina/.github/workflows/ci.yml@v0.1.0
+    uses: nerdstep/medina/.github/workflows/ci.yml@v0.2.0
