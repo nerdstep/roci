@@ -1,10 +1,10 @@
 import { startColorScheme } from '@nerdstep/medina/lib/color-scheme'
+import { TooltipProvider } from '@nerdstep/medina/ui/tooltip'
 import { setTheme } from '@tauri-apps/api/app'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './App'
-import { TooltipProvider } from './components/ui/tooltip'
 
 import './styles.css'
 
