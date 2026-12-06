@@ -106,7 +106,7 @@ A sidebar with seven pages. "It's lagging now" is at the bottom of it, so it's w
 - **Get help:** makes a report for someone who helps with the PC.
 - **Watchdog:** the settings of the PC, the health of its drives and what can run out, which ROCI keeps an eye on. It isn't called Settings, because that would sound like ROCI's own.
 
-The Monitor page measures once a second, only while the window is open, with the same code as a recording (`meter.rs`). Cyan is for measurements, so the accent can keep meaning "press this". The accent was orange until it became the teal that all the apps share, which is close to cyan, so a new measurement color is being chosen in Medina. A gauge changes color when something is high or full, and says so in words.
+The Monitor page measures once a second, only while the window is open, with the same code as a recording (`meter.rs`). Cyan is for measurements, so the accent can keep meaning "press this". The accent was orange until it became the teal that all the apps share. Teal is close to cyan, and other measurement colors were tried in Medina, but cyan looked best here and stayed. A gauge changes color when something is high or full, and says so in words.
 
 The window is light or dark as Windows is, unless **Theme** in Settings says always light or always dark. That setting is Medina's, and the title bar follows it.
 
