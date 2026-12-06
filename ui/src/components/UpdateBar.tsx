@@ -1,7 +1,7 @@
+import { Button } from '@nerdstep/medina/ui/button'
 import { useState } from 'react'
 
 import { api } from '@/api'
-import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 
 /** A downloaded update, above every page until the person installs it. */

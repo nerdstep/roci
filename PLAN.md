@@ -356,6 +356,8 @@ These are goals to measure at each milestone, not results:
 
 Copy the code rather than sharing a library. The overlap is mostly setup, and the two apps will diverge quickly. If a third app needs the same shell, extract it then.
 
+A third app did: Tycho. So the shared parts are moving into [Medina](https://github.com/nerdstep/medina), which the apps use at a tag. So far ROCI takes its theme, the `button` component, `store` and its CI checks from there. The table says where the rest came from.
+
 | Tightbeam | Plan |
 | --- | --- |
 | `package.json` scripts, `vite.config.ts`, oxlint, oxfmt, rustfmt and markdownlint config | Copy, without the chat-only dependencies |

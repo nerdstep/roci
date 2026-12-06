@@ -6,6 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use medina::store;
 use roci_core::{
     disks::{Alert, DiskWatch},
     samplers::health::{self, Report},
@@ -15,7 +16,7 @@ use tauri::{AppHandle, State};
 
 use crate::{
     desktop::{self, Attention},
-    notify, store,
+    notify,
 };
 
 const FILE: &str = "drive-problems.json";

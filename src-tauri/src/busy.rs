@@ -7,6 +7,7 @@ use std::{
     time::Instant,
 };
 
+use medina::store;
 use roci_core::{
     busy::{self, Alert, Busy},
     samplers::{attention, processes},
@@ -16,7 +17,7 @@ use tauri::{AppHandle, State};
 
 use crate::{
     desktop::{self, Attention},
-    notify, services, store,
+    notify, services,
 };
 
 const FILE: &str = "ignored-apps.json";

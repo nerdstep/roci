@@ -7,6 +7,7 @@ use std::{
     time::Instant,
 };
 
+use medina::store;
 use roci_core::{
     recording::Worse,
     samplers::{
@@ -23,7 +24,7 @@ use tauri::{AppHandle, State};
 
 use crate::{
     desktop::{self, Attention},
-    notify, store,
+    notify,
 };
 
 const FILE: &str = "normal-settings.json";

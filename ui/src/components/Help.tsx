@@ -1,9 +1,9 @@
+import { Button } from '@nerdstep/medina/ui/button'
 import { FileText } from 'lucide-react'
 import { useState } from 'react'
 
 import { api, type Report } from '@/api'
 import { Problem } from '@/components/Problem'
-import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 
 /** Makes a report to send to someone who helps with the PC. */

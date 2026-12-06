@@ -26,6 +26,7 @@ ROCI is a Windows tray app that helps find out why a PC feels slow: a Rust libra
 - A process is its ID **and** its start time, since Windows reuses IDs.
 - `core/` doesn't know about Tauri. Windows calls go in `core/src/samplers/`, and rules are plain code over what those return, so their tests need no real hardware.
 - The structs that commands return are mirrored by hand in `ui/src/api.ts`.
+- The theme, the `button` component, `store` and the CI checks come from [Medina](https://github.com/nerdstep/medina), at the tag named in `package.json`, `src-tauri/Cargo.toml` and `.github/workflows/ci.yml`. Change them there, then move all three to the new tag.
 - The version lives only in `src-tauri/Cargo.toml`. Releases go through `scripts/release.ps1` (see "Release it" in `README.md`).
 
 ## Public repo

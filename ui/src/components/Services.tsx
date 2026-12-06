@@ -1,3 +1,4 @@
+import { Button } from '@nerdstep/medina/ui/button'
 import { useState } from 'react'
 
 import { api, type Service } from '@/api'
@@ -12,7 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { formatAge, formatMemory, shortPath } from '@/lib/format'
 import { usePoll } from '@/lib/poll'

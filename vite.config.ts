@@ -10,6 +10,9 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./ui/src', import.meta.url)) },
+    // A linked Medina has its own node_modules. These come from ours instead: a second React
+    // breaks hooks, a second Base UI can't see our contexts, and the rest only add weight.
+    dedupe: ['react', 'react-dom', '@base-ui/react', 'class-variance-authority', 'cn'],
   },
   clearScreen: false,
   server: {
@@ -22,5 +25,8 @@ export default defineConfig({
     emptyOutDir: true,
     // WebView2.
     target: ['es2022', 'chrome111'],
+    // Vite turns `es2022` into that year's browsers for CSS too, which rewrites `light-dark()`.
+    // WebView2 is evergreen, and 123 is the first Chrome with `light-dark()`.
+    cssTarget: ['chrome123'],
   },
 })

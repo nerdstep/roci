@@ -10,7 +10,6 @@ mod recordings;
 mod report;
 mod services;
 mod startup;
-mod store;
 mod updates;
 mod watchdog;
 
