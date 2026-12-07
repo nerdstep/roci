@@ -86,10 +86,14 @@ oxlint runs its type-aware rules through tsrs, so update the two together.
 Add what changed under **Unreleased** in [CHANGELOG.md](CHANGELOG.md), push, and let CI pass. Then:
 
 ```powershell
-.\scripts\release.ps1 0.2.0
+bun run release 0.3.0
 ```
 
 It sets the version and pushes a tag, and GitHub builds the installer into a draft release. Installed copies update once you publish it.
+
+Both halves can be tried without releasing anything. `bun run release 0.3.0 -DryRun` shows the commit it would make and puts the files back. `gh workflow run release.yml` builds the installer on GitHub and keeps it with the run.
+
+The script and the workflow's steps come from [Medina](https://github.com/nerdstep/medina), which ROCI shares with its sibling apps.
 
 The update is signed with a private key, which the build reads from the repository secret `TAURI_SIGNING_PRIVATE_KEY`. Keep a backup of it. Without it, installed copies can't update any more.
 

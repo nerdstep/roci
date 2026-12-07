@@ -8,9 +8,10 @@ on:
   # release.yml runs these checks on the tagged commit before building it.
   workflow_call:
 
-# A newer push to the same branch or PR replaces a run still in progress.
+# A newer push to the same branch or PR replaces a run still in progress. The workflow's name is
+# in the group so that these checks, called from release.yml, don't replace a push's.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,4 +21,4 @@ jobs:
   ci:
     name: CI
     # The checks all the apps share: the UI's, then the Rust ones on Windows.
-    uses: nerdstep/medina/.github/workflows/ci.yml@v0.7.0
+    uses: nerdstep/medina/.github/workflows/ci.yml@v0.8.0

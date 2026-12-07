@@ -1,11 +1,15 @@
 name: Release
 
-# Pushing a version tag (scripts/release.ps1 does it) checks the tagged commit, then builds
-# the installer into a draft GitHub release. Its text is the version's section of
-# CHANGELOG.md plus release-footer.md. Check the draft, then publish it.
+# Pushing a version tag (`bun run release` does it) checks the tagged commit, then builds the
+# installer into a draft GitHub release. Its text is the version's section of CHANGELOG.md plus
+# release-footer.md. Check the draft, then publish it.
+#
+# Started by hand, it's a dry run: it builds the installer from the branch it's started on and
+# releases nothing.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,56 +21,18 @@ jobs:
     permissions:
       contents: read
 
-  build:
-    name: Build
+  release:
+    name: Release
     needs: ci
-    runs-on: windows-latest
     permissions:
       contents: write
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check the tag and write the release notes
-        id: notes
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -n 1)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in src-tauri/Cargo.toml"
-            exit 1
-          fi
-          # The lines between "## <version> ..." and the next "## " heading.
-          awk -v v="$version" '
-            /^## / { if (found) exit; if ($0 == "## " v || index($0, "## " v " ") == 1) { found = 1; next } }
-            found { print }
-          ' CHANGELOG.md > notes.md
-          if ! grep -q '[^[:space:]]' notes.md; then
-            echo "::error::CHANGELOG.md has no entries under \"## $version\""
-            exit 1
-          fi
-          { echo; cat .github/release-footer.md; } >> notes.md
-          { echo 'text<<END_OF_NOTES'; cat notes.md; echo 'END_OF_NOTES'; } >> "$GITHUB_OUTPUT"
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
-      # No build cache: what ends up on people's PCs is built from scratch.
-      - run: bun install --frozen-lockfile
-      # tauri.release.conf.json adds the updater's files: the installer's signature, made with
-      # the private key from the repository's secrets, and latest.json, which installed copies
-      # read once the release is published.
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          # The key has none. Without this, the build would ask for one.
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
-          # A smaller program, for a slower build.
-          CARGO_PROFILE_RELEASE_LTO: 'true'
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
-          CARGO_PROFILE_RELEASE_STRIP: 'true'
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: ROCI ${{ github.ref_name }}
-          releaseBody: ${{ steps.notes.outputs.text }}
-          releaseDraft: true
-          args: --config src-tauri/tauri.release.conf.json
+    # What every app does with a version tag.
+    uses: nerdstep/medina/.github/workflows/release.yml@v0.8.0
+    with:
+      name: ROCI
+      # A smaller program, for a slower build.
+      small: true
+      dry-run: ${{ github.event_name != 'push' }}
+    secrets:
+      # The updater's key, which has no password.
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

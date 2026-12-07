@@ -1,6 +1,6 @@
 # Changelog
 
-Changes that people using ROCI will notice. Add a line under **Unreleased** as they land. `scripts/release.ps1` renames that section to the new version, and it becomes the text of the GitHub release.
+Changes that people using ROCI will notice. Add a line under **Unreleased** as they land. `bun run release` renames that section to the new version, and it becomes the text of the GitHub release.
 
 ## Unreleased
 
