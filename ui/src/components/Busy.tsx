@@ -1,8 +1,8 @@
+import { Button } from '@nerdstep/medina/ui/button'
 import { useState } from 'react'
 
 import { api, type Busy as BusyList } from '@/api'
 import { Problem } from '@/components/Problem'
-import { Button } from '@/components/ui/button'
 import { formatAge, formatCores } from '@/lib/format'
 import type { Poll } from '@/lib/poll'
 

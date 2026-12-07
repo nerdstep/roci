@@ -6,11 +6,10 @@ use std::{
 };
 
 use anyhow::Result;
+use medina::store;
 use roci_core::overlay::{Corner, Overlay};
 use serde::{Deserialize, Serialize};
 use tauri::State;
-
-use crate::store;
 
 const FILE: &str = "overlay.json";
 

@@ -14,7 +14,7 @@ You need Windows 10 or 11 (64-bit). Download the installer from the [latest rele
 
 Windows may say that it protected your PC, because ROCI isn't signed with a paid certificate. If you trust it, choose **More info**, then **Run anyway**.
 
-Closing the window leaves ROCI in the tray. Settings, at the bottom left of the window, has **Start at login** and **Quit ROCI**.
+Closing the window leaves ROCI in the tray. Settings, at the bottom left of the window, has **Start at login**, **Theme** and **Quit ROCI**.
 
 ## What it does
 

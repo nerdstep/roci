@@ -1,9 +1,9 @@
+import { Button } from '@nerdstep/medina/ui/button'
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 
 import { api, type StartupApp } from '@/api'
 import { Problem } from '@/components/Problem'
-import { Button } from '@/components/ui/button'
 import { formatDuration, formatMemory } from '@/lib/format'
 import { usePoll } from '@/lib/poll'
 

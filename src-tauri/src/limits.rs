@@ -6,6 +6,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use medina::store;
 use roci_core::{
     busy,
     limits::{self, Limits},
@@ -20,7 +21,7 @@ use tauri::{AppHandle, State};
 
 use crate::{
     desktop::{self, Attention},
-    notify, store,
+    notify,
 };
 
 const FILE: &str = "running-low.json";

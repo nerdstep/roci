@@ -6,11 +6,10 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use medina::store;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
-
-use crate::store;
 
 const FILE: &str = "alerts.json";
 const KEEP_DAYS: i64 = 30;

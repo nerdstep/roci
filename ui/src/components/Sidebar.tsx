@@ -1,3 +1,4 @@
+import { Button } from '@nerdstep/medina/ui/button'
 import {
   Activity,
   DoorOpen,
@@ -14,7 +15,6 @@ import type { ComponentType } from 'react'
 import type { Recordings } from '@/api'
 import { Hint } from '@/components/Hint'
 import { SettingsMenu } from '@/components/SettingsMenu'
-import { Button } from '@/components/ui/button'
 import { formatTime } from '@/lib/format'
 
 export type Page =

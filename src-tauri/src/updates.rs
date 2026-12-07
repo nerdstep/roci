@@ -20,6 +20,7 @@ use std::{
 };
 
 use anyhow::{Result, bail};
+use medina::store;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State, async_runtime};
@@ -30,7 +31,6 @@ use crate::{
     WINDOW_STATE,
     desktop::{self, MINIMIZED_ARG, SHOW_ARG, starts_open},
     recordings::Recordings,
-    store,
 };
 
 const FILE: &str = "updates.json";

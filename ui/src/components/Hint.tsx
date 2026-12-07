@@ -1,6 +1,5 @@
+import { Tooltip, TooltipContent, TooltipTrigger } from '@nerdstep/medina/ui/tooltip'
 import type { ReactElement } from 'react'
-
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 /** Says what a button is for, next to it, when it's pointed at or has the focus. */
 export function Hint({

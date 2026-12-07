@@ -1,7 +1,3 @@
-import { useState } from 'react'
-
-import { api, type Service } from '@/api'
-import { Problem } from '@/components/Problem'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,9 +7,13 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+} from '@nerdstep/medina/ui/alert-dialog'
+import { Button } from '@nerdstep/medina/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@nerdstep/medina/ui/empty'
+import { useState } from 'react'
+
+import { api, type Service } from '@/api'
+import { Problem } from '@/components/Problem'
 import { formatAge, formatMemory, shortPath } from '@/lib/format'
 import { usePoll } from '@/lib/poll'
 

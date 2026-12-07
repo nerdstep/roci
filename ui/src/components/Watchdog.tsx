@@ -1,3 +1,4 @@
+import { Button } from '@nerdstep/medina/ui/button'
 import {
   Cable,
   Database,
@@ -13,7 +14,6 @@ import { useState, type ReactNode } from 'react'
 
 import { api, type Drive, type Limit, type Setting } from '@/api'
 import { Problem } from '@/components/Problem'
-import { Button } from '@/components/ui/button'
 import type { Poll } from '@/lib/poll'
 
 const ICONS: Record<Setting['kind'] | Limit['key'], LucideIcon> = {

@@ -1,3 +1,4 @@
+import { UpdateBar } from '@nerdstep/medina/shell/update-bar'
 import { useState } from 'react'
 
 import { api } from './api'
@@ -10,7 +11,6 @@ import { Recordings } from './components/Recordings'
 import { Services } from './components/Services'
 import { Sidebar, type Page } from './components/Sidebar'
 import { Startup } from './components/Startup'
-import { UpdateBar } from './components/UpdateBar'
 import { Watchdog } from './components/Watchdog'
 import { useMonitor } from './lib/history'
 import { usePoll } from './lib/poll'
@@ -85,7 +85,16 @@ export function App() {
         onStop={() => void record(api.stopRecording)}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        {updates.value?.ready && <UpdateBar version={updates.value.ready} run={run} />}
+        {updates.value?.ready && (
+          <UpdateBar
+            name="ROCI"
+            version={updates.value.ready}
+            // If it works, ROCI closes and comes back as the new version.
+            onInstall={() => run(api.installUpdate)}
+            onWhatsNew={() => void run(api.openRelease)}
+            className="px-5"
+          />
+        )}
         {/* A new one for each page, so it starts at the top. */}
         <main key={page} className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-6xl flex-col gap-4 p-5">
