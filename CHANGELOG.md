@@ -6,6 +6,7 @@ Changes that people using ROCI will notice. Add a line under **Unreleased** as t
 
 - **Theme:** ROCI is light or dark as Windows is, or always one of them. Choose it in Settings. The desktop overlay stays dark.
 - When an update is ready, the bar at the top of the window has a **Restart to update** button, which says what it does. It used to say **Update now**.
+- **Check for updates** in Settings now answers. It stayed on "Checking…" until the menu was closed. ROCI's own checks, every 6 hours, were never affected.
 
 ## 0.2.1 (2026-12-04)
 
