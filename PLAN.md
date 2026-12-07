@@ -372,7 +372,7 @@ A third app did: Tycho. So the shared parts are moving into [Medina](https://git
 | `db.rs`: opening, migrations, settings table | Leave. Files turned out to be enough |
 | `idle.rs`: `idle_for()` | Done, in `samplers/attention.rs` |
 | `.github/workflows/ci.yml` | Adapt: Windows only for Rust |
-| `updates.rs`, `UpdateBar.tsx`, `release.yml`, `release.ps1` | Done, with its own signing key. It also updates by itself in the tray |
+| `updates.rs`, `UpdateBar.tsx`, `release.yml`, `release.ps1` | Done, with its own signing key. It also updates by itself in the tray. The update bar, the release workflow and the script have since moved to Medina |
 | `chat.rs`, `entry.rs`, `net.rs`, `files.rs`, iroh, the Mac scripts | Leave |
 
 Three things must change from day one so both apps can run side by side: the app identifier, the dev server port (Tightbeam uses 1420 with `strictPort`) and the data folder variable.
