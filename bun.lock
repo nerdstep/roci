@@ -5,12 +5,8 @@
     "": {
       "name": "roci",
       "dependencies": {
-        "@base-ui/react": "^1.9.0",
         "@nerdstep/medina": "github:nerdstep/medina#v0.8.0",
         "@tauri-apps/api": "^2.13.0",
-        "class-variance-authority": "^0.7.1",
-        "cn": "^0.5.2",
-        "lucide-react": "^1.87.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
