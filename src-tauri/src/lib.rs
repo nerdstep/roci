@@ -16,7 +16,7 @@ mod watchdog;
 use std::{fs, path::PathBuf, time::Duration};
 
 use busy::BusyApps;
-use desktop::{MINIMIZED_ARG, starts_open};
+use desktop::starts_open;
 use disks::Drives;
 use limits::RunningLow;
 use monitor::Monitor;
@@ -24,7 +24,6 @@ use notify::Alerts;
 use overlay::DesktopOverlay;
 use recordings::Recordings;
 use tauri::{Manager, RunEvent, WindowEvent};
-use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_window_state::StateFlags;
 use updates::Updates;
 use watchdog::Watch;
@@ -52,7 +51,7 @@ pub fn run() {
             );
     }
     builder
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![MINIMIZED_ARG])))
+        .plugin(medina::login::plugin())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
@@ -136,14 +135,11 @@ pub fn run() {
         .run(|app, event| {
             // Closing the window destroys it, which frees WebView2's memory. The app stays
             // in the tray. Quitting from there comes with an exit code.
-            match event {
-                RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
-                RunEvent::WindowEvent { event: WindowEvent::Destroyed, .. } => {
-                    // On its own thread, in case a reading is still going on.
-                    let app = app.clone();
-                    std::thread::spawn(move || app.state::<Monitor>().stop());
-                }
-                _ => {}
+            medina::desktop::stay_in_tray(&event);
+            if let RunEvent::WindowEvent { event: WindowEvent::Destroyed, .. } = event {
+                // On its own thread, in case a reading is still going on.
+                let app = app.clone();
+                std::thread::spawn(move || app.state::<Monitor>().stop());
             }
         });
 }

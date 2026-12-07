@@ -22,11 +22,11 @@ ROCI is a Windows tray app that helps find out why a PC feels slow: a Rust libra
 - A running ROCI locks `target/release/roci.exe`. Stop it before a release build, or rename the file.
 - To try a build next to a real copy, set `ROCI_DATA_DIR` to an empty folder first. **Start at login** is still the real setting.
 - Closing the window destroys it, so WebView2's memory is freed. State that has to last lives in Rust.
-- Build windows on their own thread. Creating one inside a Windows event handler deadlocks.
+- Build windows on their own thread. Creating one inside a Windows event handler deadlocks. `desktop::show_main` does that for the main window, through Medina.
 - A process is its ID **and** its start time, since Windows reuses IDs.
 - `core/` doesn't know about Tauri. Windows calls go in `core/src/samplers/`, and rules are plain code over what those return, so their tests need no real hardware.
 - The structs that commands return are mirrored by hand in `ui/src/api.ts`.
-- The theme and its Theme setting, the `button`, `dropdown-menu`, `tooltip`, `alert-dialog`, `empty` and `spinner` components, the update bar, the **Start at login**, **Update automatically** and **Check for updates** items in Settings, `store`, the CI checks and the TypeScript, oxlint, oxfmt and Vite config come from [Medina](https://github.com/nerdstep/medina), at the tag named in `package.json`, `src-tauri/Cargo.toml` and `.github/workflows/ci.yml`. Change them there, then move all three to the new tag. ROCI's own config files hold only what's ROCI's: the port, the paths and the lint ignores.
+- The theme and its Theme setting, the `button`, `dropdown-menu`, `tooltip`, `alert-dialog`, `empty` and `spinner` components, the update bar, the **Start at login**, **Update automatically** and **Check for updates** items in Settings, `store`, the shared half of the window, tray and start-at-login code (`medina::desktop` and `medina::login`, which `src-tauri/src/desktop.rs` calls), the CI checks and the TypeScript, oxlint, oxfmt and Vite config come from [Medina](https://github.com/nerdstep/medina), at the tag named in `package.json`, `src-tauri/Cargo.toml` and `.github/workflows/ci.yml`. Change them there, then move all three to the new tag. ROCI's own config files hold only what's ROCI's: the port, the paths and the lint ignores.
 - The version lives only in `src-tauri/Cargo.toml`. Releases go through `scripts/release.ps1` (see "Release it" in `README.md`).
 
 ## Public repo

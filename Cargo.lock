@@ -2121,12 +2121,14 @@ dependencies = [
 
 [[package]]
 name = "medina"
-version = "0.6.0"
-source = "git+https://github.com/nerdstep/medina?tag=v0.6.0#25a3708aa9109e2fce9c72d797d443bbb9331aa5"
+version = "0.7.0"
+source = "git+https://github.com/nerdstep/medina?tag=v0.7.0#6f559bd471e47b2c99fd9afb672b94a280748e67"
 dependencies = [
  "anyhow",
  "serde",
  "serde_json",
+ "tauri",
+ "tauri-plugin-autostart",
 ]
 
 [[package]]
@@ -3010,7 +3012,6 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-build",
- "tauri-plugin-autostart",
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
