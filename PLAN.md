@@ -116,7 +116,7 @@ Temperatures and fans aren't shown. The CPU's temperature and the case fans take
 
 ### The overlay
 
-A small panel on the desktop, behind all windows, for people who like to see a few numbers at a glance. It's off until turned on in Settings.
+A small panel on the desktop, behind all windows, for people who like to see a few numbers at a glance. It's off until turned on in Settings. Settings and the README call it the desktop widget, the word people know. The code says overlay.
 
 It's the only part that's always there, so it has its own limit: under 0.5% of one core while it can be seen. Measured by CPU cycles, it adds about 0.1% and 6 MB, at one update every 2 seconds, and nothing while it's covered.
 

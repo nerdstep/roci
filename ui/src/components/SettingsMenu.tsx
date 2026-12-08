@@ -71,7 +71,7 @@ export function SettingsMenu({
     <DropdownMenu onOpenChange={(open) => open && void run(load)}>
       <Hint
         title="Settings"
-        about="Start at login, a small overlay on your desktop, the theme, updates, and quitting ROCI."
+        about="Start at login, a widget on your desktop, the theme, updates, and quitting ROCI."
       >
         <DropdownMenuTrigger className={className}>
           <Settings className="size-5 shrink-0" />
@@ -84,7 +84,7 @@ export function SettingsMenu({
           onChange={(on) => void run(async () => setStartsAtLogin(await api.setStartsAtLogin(on)))}
         />
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Desktop overlay</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>Desktop widget</DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-40">
             <DropdownMenuRadioGroup
               value={overlay}

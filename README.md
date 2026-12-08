@@ -28,7 +28,7 @@ Closing the window leaves ROCI in the tray. Settings, at the bottom left of the 
   - the Windows drive is nearly full, or an app uses up the network ports
   - a drive reports a problem (NVMe drives only)
   - an app you aren't using keeps a CPU core busy for 10 minutes
-- **Desktop widget** shows the load of the CPU, GPU and memory in a corner of your desktop, behind your windows. It's off until you turn on **Desktop overlay** in Settings. If [Tightbeam](https://github.com/nerdstep/tightbeam)'s or [Tycho](https://github.com/nerdstep/tycho)'s widget is on the desktop too, they line up in the same corner.
+- **Desktop widget** shows the load of the CPU, GPU and memory in a corner of your desktop, behind your windows. It's off until you turn it on in Settings. If [Tightbeam](https://github.com/nerdstep/tightbeam)'s or [Tycho](https://github.com/nerdstep/tycho)'s widget is on the desktop too, they line up in the same corner.
 - **Get help** makes a report to send to someone who helps with your PC, or to their AI assistant. It's one HTML file on your desktop, which you can read first.
 
 <img src="docs/widget.png" width="420" alt="ROCI's desktop widget: a small see-through card with the load of the CPU, GPU, memory and video memory">
