@@ -171,7 +171,7 @@ export function Sidebar({
 /** The ship from the app's icon. */
 const Mark = () => (
   <svg viewBox="0 0 64 100" className="h-7 w-5 shrink-0" aria-hidden>
-    <path d="M32 2 62 72 32 60 2 72Z" className="fill-primary" />
+    <path d="M32 2 62 72 32 60 2 72Z" className="fill-secondary" />
     <path d="M32 67 46 73 32 98 18 73Z" className="fill-data" />
   </svg>
 )
